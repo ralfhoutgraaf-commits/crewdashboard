@@ -1,0 +1,363 @@
+[
+ {
+  "ronde": 1,
+  "fles": "CE + 1 portie CO",
+  "greep": "Niets",
+  "bak": "",
+  "kh": 60,
+  "na": 500,
+  "opmerking": ""
+ },
+ {
+  "ronde": 2,
+  "fles": "Carb & Electrolyte",
+  "greep": "Upfront Gel",
+  "bak": "2",
+  "kh": 60,
+  "na": 520,
+  "opmerking": ""
+ },
+ {
+  "ronde": 3,
+  "fles": "CE + 1 portie CO",
+  "greep": "Niets",
+  "bak": "",
+  "kh": 60,
+  "na": 500,
+  "opmerking": ""
+ },
+ {
+  "ronde": 4,
+  "fles": "Carb & Electrolyte",
+  "greep": "Upfront Gel",
+  "bak": "2",
+  "kh": 60,
+  "na": 520,
+  "opmerking": ""
+ },
+ {
+  "ronde": 5,
+  "fles": "CE + 1 portie CO",
+  "greep": "Eventueel knijpfruit",
+  "bak": "3",
+  "kh": 60,
+  "na": 500,
+  "opmerking": "Met knijpfruit: 69 g KH / 510 mg Na"
+ },
+ {
+  "ronde": 6,
+  "fles": "Carb & Electrolyte",
+  "greep": "Upfront Gel",
+  "bak": "2",
+  "kh": 60,
+  "na": 520,
+  "opmerking": ""
+ },
+ {
+  "ronde": 7,
+  "fles": "Carb & Electrolyte",
+  "greep": "Upfront Gel",
+  "bak": "2",
+  "kh": 60,
+  "na": 520,
+  "opmerking": ""
+ },
+ {
+  "ronde": 8,
+  "fles": "Carb & Electrolyte",
+  "greep": "Knijpfruit",
+  "bak": "3",
+  "kh": 39,
+  "na": 510,
+  "opmerking": "Weinig KH: eventueel 2 knijpfruit (48 g)"
+ },
+ {
+  "ronde": 9,
+  "fles": "Carb & Electrolyte",
+  "greep": "Upfront Gel",
+  "bak": "2",
+  "kh": 60,
+  "na": 520,
+  "opmerking": ""
+ },
+ {
+  "ronde": 10,
+  "fles": "Carb & Electrolyte",
+  "greep": "Knijpfruit",
+  "bak": "3",
+  "kh": 39,
+  "na": 510,
+  "opmerking": "Weinig KH: eventueel 2 knijpfruit (48 g)"
+ },
+ {
+  "ronde": 11,
+  "fles": "Carb & Electrolyte",
+  "greep": "Ontbijt: loper kiest",
+  "bak": "",
+  "kh": null,
+  "na": null,
+  "opmerking": "Eerste vaste greep om 06:00. Vraag wat de loper wil en kies uit 'Waar heeft de loper trek in?'",
+  "kies": true
+ },
+ {
+  "ronde": 12,
+  "fles": "Carb & Electrolyte",
+  "greep": "Eierkoek + knijpfruit",
+  "bak": "3",
+  "kh": 57,
+  "na": 530,
+  "opmerking": ""
+ },
+ {
+  "ronde": 13,
+  "fles": "Carb & Electrolyte",
+  "greep": "Bol met jam",
+  "bak": "3",
+  "kh": 61,
+  "na": 635,
+  "opmerking": ""
+ },
+ {
+  "ronde": 14,
+  "fles": "Carb & Electrolyte",
+  "greep": "2 mandarijnen + watermeloen",
+  "bak": "6",
+  "kh": 56,
+  "na": 500,
+  "opmerking": ""
+ },
+ {
+  "ronde": 15,
+  "fles": "Carb Only",
+  "greep": "Handje zoute pepsels",
+  "bak": "4",
+  "kh": 53,
+  "na": 600,
+  "opmerking": ""
+ },
+ {
+  "ronde": 16,
+  "fles": "Carb & Electrolyte",
+  "greep": "Stroopwafel",
+  "bak": "3",
+  "kh": 55,
+  "na": 610,
+  "opmerking": ""
+ },
+ {
+  "ronde": 17,
+  "fles": "Carb & Electrolyte",
+  "greep": "100 g krieltjes",
+  "bak": "5",
+  "kh": 47,
+  "na": 520,
+  "opmerking": ""
+ },
+ {
+  "ronde": 18,
+  "fles": "Carb Only",
+  "greep": "Noodles",
+  "bak": "5",
+  "kh": 65,
+  "na": 920,
+  "opmerking": ""
+ },
+ {
+  "ronde": 19,
+  "fles": "Carb & Electrolyte",
+  "greep": "Banaan",
+  "bak": "6",
+  "kh": 55,
+  "na": 500,
+  "opmerking": ""
+ },
+ {
+  "ronde": 20,
+  "fles": "Carb & Electrolyte",
+  "greep": "2 Mars minis",
+  "bak": "3",
+  "kh": 56,
+  "na": 610,
+  "opmerking": ""
+ },
+ {
+  "ronde": 21,
+  "fles": "Carb & Electrolyte",
+  "greep": "Chocomelk 150 ml",
+  "bak": "3",
+  "kh": 53,
+  "na": 560,
+  "opmerking": ""
+ },
+ {
+  "ronde": 22,
+  "fles": "Carb & Electrolyte",
+  "greep": "Pannenkoek",
+  "bak": "3",
+  "kh": 56,
+  "na": 610,
+  "opmerking": ""
+ },
+ {
+  "ronde": 23,
+  "fles": "Carb Only",
+  "greep": "Handje zoute pepsels",
+  "bak": "4",
+  "kh": 53,
+  "na": 600,
+  "opmerking": ""
+ },
+ {
+  "ronde": 24,
+  "fles": "Carb & Electrolyte",
+  "greep": "Handje dropfruit",
+  "bak": "3",
+  "kh": 60,
+  "na": 555,
+  "opmerking": ""
+ },
+ {
+  "ronde": 25,
+  "fles": "Carb & Electrolyte",
+  "greep": "Bol met jam",
+  "bak": "3",
+  "kh": 61,
+  "na": 635,
+  "opmerking": ""
+ },
+ {
+  "ronde": 26,
+  "fles": "Carb & Electrolyte",
+  "greep": "Upfront Gel",
+  "bak": "2",
+  "kh": 60,
+  "na": 520,
+  "opmerking": ""
+ },
+ {
+  "ronde": 27,
+  "fles": "Carb & Electrolyte",
+  "greep": "Banaan",
+  "bak": "6",
+  "kh": 55,
+  "na": 500,
+  "opmerking": ""
+ },
+ {
+  "ronde": 28,
+  "fles": "Carb Only",
+  "greep": "Handje zoute pepsels",
+  "bak": "4",
+  "kh": 53,
+  "na": 600,
+  "opmerking": ""
+ },
+ {
+  "ronde": 29,
+  "fles": "Carb & Electrolyte",
+  "greep": "Pannenkoek",
+  "bak": "3",
+  "kh": 56,
+  "na": 610,
+  "opmerking": ""
+ },
+ {
+  "ronde": 30,
+  "fles": "Water + 2 capsules",
+  "greep": "Eierkoek + dropfruit",
+  "bak": "3",
+  "kh": 48,
+  "na": 575,
+  "opmerking": ""
+ },
+ {
+  "ronde": 31,
+  "fles": "Carb & Electrolyte",
+  "greep": "Upfront Gel",
+  "bak": "2",
+  "kh": 60,
+  "na": 520,
+  "opmerking": ""
+ },
+ {
+  "ronde": 32,
+  "fles": "Carb & Electrolyte",
+  "greep": "100 g krieltjes",
+  "bak": "5",
+  "kh": 47,
+  "na": 520,
+  "opmerking": ""
+ },
+ {
+  "ronde": 33,
+  "fles": "Carb Only",
+  "greep": "Handje zoute pepsels",
+  "bak": "4",
+  "kh": 53,
+  "na": 600,
+  "opmerking": ""
+ },
+ {
+  "ronde": 34,
+  "fles": "Carb & Electrolyte",
+  "greep": "Bol met jam",
+  "bak": "3",
+  "kh": 61,
+  "na": 635,
+  "opmerking": ""
+ },
+ {
+  "ronde": 35,
+  "fles": "Carb & Electrolyte",
+  "greep": "Chocomelk 150 ml",
+  "bak": "3",
+  "kh": 53,
+  "na": 560,
+  "opmerking": ""
+ },
+ {
+  "ronde": 36,
+  "fles": "Carb & Electrolyte",
+  "greep": "2 mandarijnen + watermeloen",
+  "bak": "6",
+  "kh": 56,
+  "na": 500,
+  "opmerking": ""
+ },
+ {
+  "ronde": 37,
+  "fles": "Carb & Electrolyte",
+  "greep": "Pannenkoek",
+  "bak": "3",
+  "kh": 56,
+  "na": 610,
+  "opmerking": ""
+ },
+ {
+  "ronde": 38,
+  "fles": "Carb Only",
+  "greep": "Handje zoute pepsels",
+  "bak": "4",
+  "kh": 53,
+  "na": 600,
+  "opmerking": ""
+ },
+ {
+  "ronde": 39,
+  "fles": "Carb & Electrolyte",
+  "greep": "2 Mars minis",
+  "bak": "3",
+  "kh": 56,
+  "na": 610,
+  "opmerking": ""
+ },
+ {
+  "ronde": 40,
+  "fles": "Carb & Electrolyte",
+  "greep": "Banaan",
+  "bak": "6",
+  "kh": 55,
+  "na": 500,
+  "opmerking": ""
+ }
+]
