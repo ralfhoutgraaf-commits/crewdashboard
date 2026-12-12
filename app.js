@@ -2218,6 +2218,38 @@ async function autoSave(nOver) {
   $('#lf-ok').forEach((p) => { p.hidden = !ok; });
   return ok;
 }
+/* Wijzigingen van een ander toestel (crew delen in shim.js) staan net in de opslag; daarna wordt alles opnieuw getekend.
+   wijz = [{pad, velden, weg}]. Wat dit toestel zelf lokaal voorrang gaf (starttijd, einde, locatie, afvinklijst)
+   vervalt, en het open logformulier krijgt de nieuwe waarden. Een veld waarin nu getypt wordt blijft staan. */
+BU.extern = function (wijz) {
+  let start = false, ins = false, einde = false;
+  for (const w of wijz || []) {
+    const m = /^data\/crew\/([a-z]+)\/(.+)$/.exec(w.pad || ''); if (!m) continue;
+    const coll = m[1], id = m[2], n = /^r\d+$/.test(id) ? parseInt(id.slice(1), 10) : 0;
+    if (coll === 'instellingen') {
+      ins = true;
+      if (id === 'start') start = true;
+      else if (id === 'einde' || id === 'einde-test') { delete BU.eindeLokaal[id]; einde = true; }
+      else if (id === 'locatie') BU.localLoc = null;
+    } else if (coll === 'protocol' && n && BU.protoLocal && BU.protoLocal.ronde === n) {
+      BU.protoLocal = null;
+    } else if (coll === 'log' && n && form && BU.formN === n) {
+      const r = BU.logRows().find((x) => +x.ronde === n) || {};
+      for (const k of w.velden || []) {
+        if (!/^[A-Za-z]+$/.test(k)) continue;
+        form.querySelectorAll('[name="' + k + '"]').forEach((i) => {
+          if (i.type === 'radio' || i.type === 'checkbox') i.checked = r[k] != null && String(r[k]) === i.value;
+          else if (i !== document.activeElement) i.value = r[k] == null ? '' : String(r[k]);
+        });
+      }
+    }
+  }
+  /* Andere starttijd (ook: nieuwe wedstrijd op een ander toestel): alles in één keer omzetten, zonder alarm of pop-up */
+  if (start) zetWedstrijdStaat(null, {});
+  /* Beëindigd of hervat op een ander toestel: geen klaarzet-pop-up voor rondes die intussen begonnen zijn */
+  else if (einde) BU.lastRound = BU.cur();
+  if (ins) $('#tab-meer').forEach((p) => { if (!p.hidden) vulInstellingen(); });
+};
 on('#lf-clear', 'click', () => { BU.loadRound(Math.max(BU.cur(), 1)); });
 on('#bu-csv', 'click', () => BU.exportCsv());
 /* Rondelog als CSV downloaden; lukt dat niet, dan staat de tekst om te kopiëren in #bu-csv-fallback (geeft false) */
