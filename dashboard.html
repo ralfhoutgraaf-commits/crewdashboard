@@ -68,12 +68,12 @@ min-height:100vh;min-height:100dvh;padding-bottom:calc(var(--nav-h) + var(--act)
 .bu-sndhint svg{width:16px;height:16px}
 .bu-alert{display:none;margin:8px 0 0;border-radius:12px;padding:10px 12px;font-weight:700;font-size:16px;line-height:1.25;text-align:center;cursor:pointer}
 .bu-alert.a5{display:block;background:#b45309;color:#fff}
-.bu-alert.a3{display:block;background:#c81e1e;color:#fff}
+.bu-alert.a3,.bu-alert.a2,.bu-alert.a1{display:block;background:#c81e1e;color:#fff}
 .bu-alert.a0{display:block;background:#1d4ed8;color:#fff}
 .bu-alert.vp{display:block;background:#0e7490;color:#fff}
 .bu-alert.vl{display:block;background:#b45309;color:#fff}
 .bu-alert.vk{display:block;background:#c81e1e;color:#fff}
-@media (prefers-reduced-motion:no-preference){.bu-alert.a3,.bu-alert.vk{animation:bupulse 1s ease-in-out infinite}}
+@media (prefers-reduced-motion:no-preference){.bu-alert.a3,.bu-alert.a2,.bu-alert.a1,.bu-alert.vk{animation:bupulse 1s ease-in-out infinite}}
 @keyframes bupulse{50%{opacity:.65}}
 /* Op Nu toont de grote kaart de verwachte aankomst al: melding alleen voor schermlezers */
 .bu[data-tab="tab-nu"] #bu-valert{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;padding:0;margin:0}
@@ -99,8 +99,12 @@ details.bu-more[open]>summary::after,details.bu-bin[open]>summary::after,.bu-sig
 /* Fases op Nu: blokken die alleen in een bepaalde fase horen */
 .bu:not([data-nufase="voor"]) .bu-when-voor{display:none!important}
 .bu:not([data-nufase="onderweg"]) .bu-when-onderweg{display:none!important}
-.bu:not([data-nufase="binnen"]):not([data-nufase="laatste"]) .bu-when-binnen{display:none!important}
+.bu:not([data-nufase="binnen"]):not([data-nufase="laatste"]):not([data-nufase="einde"]) .bu-when-binnen{display:none!important}
 .bu[data-nufase="binnen"] .bu-when-notbinnen,.bu[data-nufase="laatste"] .bu-when-notbinnen{display:none!important}
+.bu:not([data-nufase="einde"]) .bu-when-einde{display:none!important}
+/* Beëindigd: alleen de samenvatting, snel loggen voor de laatste ronde en de weg naar de export */
+.bu[data-nufase="einde"] .bu-when-notbinnen,.bu[data-nufase="einde"] #bu-pauze,.bu[data-nufase="einde"] .bu-hero-pt,
+.bu[data-nufase="einde"] #geven,.bu[data-nufase="einde"] #bu-bijst{display:none!important}
 /* Pauze: fles en greep staan al in de checklist, dus de grote geef-kaart alleen als "Iets anders geven".
    Laatste minuten: alleen wat nodig is om hem weg te sturen (loggen kan daarna via "Vorige ronde aanvullen"). */
 .bu[data-nufase="binnen"] #geven [data-draw="klaar"],.bu[data-nufase="laatste"] #geven [data-draw="klaar"]{display:none}
@@ -115,6 +119,12 @@ details.bu-more[open]>summary::after,details.bu-bin[open]>summary::after,.bu-sig
 .bu-hero-big{font-size:clamp(56px,18vw,88px);font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:6px 0 4px}
 .bu[data-nufase="onderweg"]:not([data-vfase="onbekend"]) .bu-hero-big{display:none}
 .bu[data-nufase="voor"] .bu-hero-big{font-size:clamp(44px,14vw,72px)}
+.bu[data-nufase="einde"] .bu-hero-big{font-size:clamp(40px,12vw,64px)}
+.bu-hero .bu-when-einde{margin-top:12px}
+.bu-nieuw{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.bu-nieuw h3{margin:0 0 8px;font-size:16px}
+.bu-nieuw .bu-row{margin:8px 0}
+#bu-nieuw-done .bu-linkbtn{margin-left:10px}
 .bu-hero-sub{font-size:15px;color:var(--muted);margin:6px 0 0}
 .bu-hero-sub.wa{color:var(--warn);font-weight:700}
 .bu-hero-sub.ba{color:var(--bad);font-weight:800;font-size:17px}
@@ -165,6 +175,20 @@ details.bu-more[open]>summary::after,details.bu-bin[open]>summary::after,.bu-sig
 .bu-ki-t b{display:block;font-size:19px;line-height:1.25;font-weight:700}
 .bu-knums{display:flex;gap:16px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;padding-left:56px}
 .bu-knums b{font-size:16px}
+.bu-knums{flex-wrap:wrap;row-gap:2px}
+.bu-kdoel{flex-basis:100%;font-size:12px}
+/* Drankkeuze */
+.bu-drank{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px;margin-bottom:4px}
+.bu-dk{min-height:52px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);color:var(--fg);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:6px 10px;text-align:left;cursor:pointer;font:inherit;min-width:0}
+.bu-dk b{font-size:14px;line-height:1.2}
+.bu-dk small{font-size:12px;color:var(--muted);line-height:1.2}
+.bu-dk[aria-pressed="true"]{background:var(--acc-bg);border:2px solid var(--acc);padding:5px 9px}
+.bu-dk-s{margin-left:6px;font-size:11px;font-weight:700;color:var(--acc-fg);background:var(--acc-bg);border-radius:6px;padding:0 6px;vertical-align:1px}
+/* Doel per ronde */
+.bu-doel{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:8px 0}
+.bu-doel-r{display:flex;align-items:center;gap:8px}
+.bu-doel-r .bu-in{flex:1 1 0;min-width:0;width:auto}
+.bu-doel-r span{color:var(--muted)}
 .bu-knote{font-size:14px;color:var(--muted);margin:0;padding-left:56px}
 .bu-kline{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:0;padding:8px 12px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);color:var(--fg);font-size:15px;font-weight:600;text-align:left;line-height:1.3;font-family:inherit}
 .bu-kline svg{width:20px;height:20px;flex:none}
@@ -197,7 +221,17 @@ details.bu-more[open]>summary::after,details.bu-bin[open]>summary::after,.bu-sig
 
 /* ---------- Nu: snel loggen ---------- */
 .bu-snel{display:grid;gap:8px}
-.bu-snel-r{display:grid;grid-template-columns:68px repeat(3,minmax(0,1fr));gap:6px;align-items:center}
+.bu-snel-r{display:grid;grid-template-columns:68px repeat(var(--n,3),minmax(0,1fr));gap:6px;align-items:center}
+/* Veel keuzes (plaskleur, soort poep): label boven, knoppen eronder */
+.bu-snel-w{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.bu-snel-w .bu-snel-l{grid-column:1/-1}
+.bu-snel-h{margin:10px 0 0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.bu-snel>.bu-snel-h:first-child{margin-top:0}
+.bu-sb-kl{width:22px;height:22px;border-radius:50%;background:var(--kl);border:1px solid rgba(255,255,255,.35)}
+.bu-sb.nt .bu-sb-i{color:var(--fg)}
+.bu-sb.nt[aria-pressed="true"]{background:var(--acc-bg);border-color:var(--acc)}
+.bu-snel-tekst{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-top:8px}
+.bu-snel-tekst .bu-f-wide{grid-column:1/-1}
 .bu-snel-l{font-size:14px;font-weight:700;color:var(--muted);line-height:1.2}
 .bu-snel-2{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
 .bu-snel-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -213,13 +247,12 @@ details.bu-more[open]>summary::after,details.bu-bin[open]>summary::after,.bu-sig
 .bu-sb.bad[aria-pressed="true"]{background:var(--bad-bg);border-color:var(--bad)}
 .bu-sb[aria-pressed="true"] .bu-sb-t{color:var(--fg)}
 .bu-saved{font-size:13px;font-weight:700;color:var(--ok)}
-.bu-snel+.bu-btn{margin-top:12px}
 
 /* ---------- Actieknop onderin ---------- */
-.bu[data-tab="tab-nu"]:not([data-nufase="voor"]),
+.bu[data-tab="tab-nu"]:not([data-nufase="voor"]):not([data-nufase="einde"]),
 .bu[data-vfase="vooralarm"],.bu[data-vfase="verwacht"],.bu[data-vfase="laat"],.bu[data-vfase="krap"]{--act:76px}
 .bu-actbar{display:none;position:fixed;left:0;right:0;bottom:calc(var(--nav-h) + var(--sab));z-index:39;gap:8px;padding:8px calc(12px + var(--sar)) 8px calc(12px + var(--sal));background:linear-gradient(to top,var(--bg) 75%,rgba(11,15,20,0))}
-.bu[data-tab="tab-nu"]:not([data-nufase="voor"]) .bu-actbar,
+.bu[data-tab="tab-nu"]:not([data-nufase="voor"]):not([data-nufase="einde"]) .bu-actbar,
 .bu[data-vfase="vooralarm"] .bu-actbar,.bu[data-vfase="verwacht"] .bu-actbar,.bu[data-vfase="laat"] .bu-actbar,.bu[data-vfase="krap"] .bu-actbar{display:flex}
 .bu-binnenbtn{flex:1 1 auto;min-width:0;min-height:60px;border-radius:16px;background:var(--acc-d);border:1px solid var(--acc);color:#fff;font-size:19px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;cursor:pointer;box-shadow:0 8px 24px rgba(37,99,235,.3);font-variant-numeric:tabular-nums;line-height:1.2}
 .bu-binnenbtn small{font-size:13px;font-weight:600;opacity:.85}
@@ -358,9 +391,10 @@ html:has(.bu.bu-ovopen){overflow:hidden}
 .bu-bar{height:10px;background:#0f141b;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:8px 0}
 .bu-bar>i{display:block;height:100%}
 .bu-cafbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin-top:12px}
-.bu-bins{display:grid;gap:8px}
+.bu-bins{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.bu-bins>details{min-width:0}
 details.bu-bin{background:var(--surface2);border:1px solid var(--line);border-left:6px solid var(--line2);border-radius:12px;font-size:15px}
-details.bu-bin>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 8px 8px 12px}
+details.bu-bin>summary{min-width:0;list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 8px 8px 12px}
 details.bu-bin>summary::-webkit-details-marker{display:none}
 .bu-bin-s{flex:1;min-width:0}
 .bu-bin-s b{display:block;font-size:16px}
@@ -372,6 +406,93 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 .bu-binh{font-weight:700;margin:6px 0 2px}
 .bu-binl{margin:0;padding-left:18px}
 .bu-binl li{margin:2px 0}
+
+/* ---------- Bakken: voorraad en scannen ---------- */
+.bu-scanbtn{min-height:56px;font-size:17px;margin-bottom:12px}
+.bu-scanbtn svg{width:24px;height:24px}
+.bu-bin-n{flex:none;display:inline-grid;place-items:center;min-width:32px;height:28px;padding:0 8px;border-radius:999px;background:var(--surface3);color:var(--fg);font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+.bu-bin-n.leeg{background:transparent;color:var(--faint);font-weight:600;font-size:13px}
+.bu-vr{padding:4px 12px 12px}
+.bu-vr-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 4px}
+.bu-vr-h .bu-sect{margin:0}
+.bu-vrl{display:grid}
+.bu-vri{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0;min-height:56px}
+.bu-vri-t{flex:1 1 auto;min-width:0}
+.bu-vri-t b{display:block;font-size:15px;overflow-wrap:anywhere}
+.bu-vri-t small{display:block;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.bu-vri-t .bu-linkbtn{min-height:32px;padding:2px 0;font-size:13px}
+.bu-step{flex:none;display:flex;align-items:center;gap:4px}
+.bu-step button{width:44px;height:44px;border-radius:12px;background:var(--surface3);border:1px solid var(--line2);color:var(--fg);font-size:22px;font-weight:700;line-height:1;cursor:pointer}
+.bu-step output{min-width:34px;text-align:center;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.bu-vr-leeg{color:var(--muted);font-size:14px;margin:4px 0 8px}
+.bu-scan .bu-sheet-h{margin-bottom:8px}
+.bu-scan-mode{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bu-scan-mode button{min-height:56px;border-radius:14px;border:2px solid var(--line2);background:var(--surface2);color:var(--muted);font-size:17px;font-weight:800;cursor:pointer}
+.bu-scan-mode button[data-scanmode="in"][aria-pressed="true"]{background:#15803d;border-color:#4ade80;color:#fff}
+.bu-scan-mode button[data-scanmode="uit"][aria-pressed="true"]{background:#b91c1c;border-color:#f87171;color:#fff}
+.bu-bakkies{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:12px}
+.bu-bakkies button{min-height:48px;border-radius:10px;border:3px solid transparent;color:#0b0f14;font-size:18px;font-weight:800;cursor:pointer;padding:0;opacity:.55}
+.bu-bakkies button[aria-pressed="true"]{border-color:#fff;opacity:1;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.bu-scan-baknaam{margin:8px 0 0;font-size:15px;font-weight:700}
+.bu-scan-baknaam small{color:var(--muted);font-weight:600;font-size:13px}
+.bu-scan-cam{position:relative;margin-top:12px;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:42vh;max-height:42dvh;width:100%;border:3px solid #15803d}
+.bu-scan[data-mode="uit"] .bu-scan-cam{border-color:#b91c1c}
+.bu-scan-cam video{width:100%;height:100%;object-fit:cover;display:block}
+.bu-scan-frame{position:absolute;left:10%;right:10%;top:28%;bottom:28%;border:2px solid rgba(255,255,255,.85);border-radius:12px;pointer-events:none}
+.bu-scan-frame i{position:absolute;left:6%;right:6%;top:50%;height:2px;background:#f87171;box-shadow:0 0 8px #f87171}
+.bu-scan-status{position:absolute;left:8px;right:8px;bottom:8px;margin:0;background:rgba(0,0,0,.65);color:#fff;border-radius:10px;padding:6px 10px;font-size:14px;font-weight:700;text-align:center}
+.bu-scan-cam.uit{aspect-ratio:auto;min-height:0;max-height:none;background:var(--surface2);border-style:dashed;border-color:var(--line2)}
+.bu-scan-cam.uit video,.bu-scan-cam.uit .bu-scan-frame{display:none}
+.bu-scan-cam.uit .bu-scan-status{position:static;background:none;color:var(--fg);text-align:left;font-weight:600;padding:12px}
+.bu-scan-cam.flits-in{box-shadow:0 0 0 6px rgba(74,222,128,.7)}
+.bu-scan-cam.flits-uit{box-shadow:0 0 0 6px rgba(248,113,113,.7)}
+.bu-scan-lamp{position:absolute;top:8px;right:8px;min-height:44px;padding:0 12px;border-radius:999px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.5);color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+.bu-scan-lamp[aria-pressed="true"]{background:#fbbf24;color:#0b0f14;border-color:#fbbf24}
+.bu-scan-cambtn{margin:0 12px 12px}
+.bu-scan-res{margin-top:12px;border-radius:14px;padding:12px;border:2px solid var(--line2);background:var(--surface2)}
+.bu-scan-res:empty{display:none}
+.bu-scan-res.in{border-color:#4ade80;background:rgba(21,128,61,.18)}
+.bu-scan-res.uit{border-color:#f87171;background:rgba(185,28,28,.18)}
+.bu-scan-res.wa{border-color:#f97316;background:rgba(249,115,22,.12)}
+.bu-scan-big{font-size:22px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.bu-scan-sub{font-size:15px;margin-top:2px}
+.bu-scan-sub b{font-variant-numeric:tabular-nums}
+.bu-scan-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.bu-scan-acts .bu-btn{flex:1 1 130px}
+.bu-scan-hand{margin-top:12px}
+.bu-scan-hand label{display:block;margin-bottom:6px}
+.bu-scan-hand .bu-row{flex-wrap:nowrap}
+.bu-scan-hand .bu-in{flex:1 1 auto;min-width:0;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.bu-scan.kiezen .bu-scan-cam,.bu-scan.kiezen .bu-scan-hand{display:none}
+.bu-pick{display:grid;gap:6px;margin-top:8px}
+.bu-pick-b{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;text-align:left;background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:8px 12px;color:var(--fg);font-size:15px;cursor:pointer}
+.bu-pick-b .bu-pick-t{flex:1 1 auto;min-width:0}
+.bu-pick-b .bu-chip{flex:none}
+.bu-pick-b b{display:block;overflow-wrap:anywhere}
+.bu-pick-b small{display:block;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.bu-pick-b.sug{border-color:var(--acc)}
+/* Productformulier */
+.bu-pf-g{display:grid;gap:12px}
+.bu-pf-g label{display:grid;gap:4px;font-size:14px;font-weight:700;color:var(--muted)}
+.bu-pf-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bu-pf-off{font-size:14px;margin:0 0 12px;padding:8px 12px;border-radius:10px;background:var(--acc-bg);color:var(--acc-fg)}
+.bu-pf-off:empty{display:none}
+/* Iets anders geven / kiezen: alle producten */
+.bu-alles{margin-top:8px}
+.bu-alles>summary{font-size:16px}
+.bu-alles-q{margin:4px 0 8px}
+.bu-ai{display:flex;justify-content:space-between;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.bu-ai-t{min-width:0;flex:1 1 auto}
+.bu-ai-t>b{font-size:16px;overflow-wrap:anywhere}
+.bu-ai-n{font-size:14px;font-variant-numeric:tabular-nums;margin-top:2px}
+.bu-ai-n b{font-weight:800}
+.bu-ai .bu-btn{flex:none;min-width:104px}
+.bu-ai.no{background:rgba(249,115,22,.07);border-radius:8px;padding-left:8px;padding-right:6px}
+.bu-ai-w{font-size:13px;color:var(--warn);font-weight:600;margin-top:2px}
+.bu-ai-ok{font-size:13px;color:var(--ok);font-weight:600;margin-top:2px}
+.bu-eigen{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.bu-eigen p{margin:0 0 8px}
+.bu-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--acc-fg);background:var(--acc-bg);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
 .bu-gc{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .bu-gc.next{border-color:var(--acc)}
 .bu-gc .lbl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
@@ -483,6 +604,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <p class="bu-hero-sub bu-when-voor" data-draw="nu-sub">—</p>
 <div class="bu-hero-pt bu-when-binnen" data-draw="proto-timer" data-source="protocol">—</div>
 <div class="bu-binnen-corr" id="bu-binnen-corr" data-draw="binnen-corr" data-source="protocol"></div>
+<div class="bu-row bu-when-einde"><button type="button" class="bu-btn" data-goto="bu-data">Exporteer CSV</button><button type="button" class="bu-btn ghost" id="bu-nieuw-nu" data-goto="bu-einde-kaart">Nieuwe wedstrijd</button></div>
 </div>
 
 <section class="bu-card bu-sig" id="bu-bijst" data-draw="bijsturen" data-source="log" aria-label="Bijsturen" hidden></section>
@@ -500,13 +622,18 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 
 <div class="bu-card bu-klaar" id="geven">
 <div data-draw="klaar" data-source="schema keuzes log cafeine caf_etmaal">—</div>
-<details class="bu-more" id="bu-alts"><summary>Iets anders geven</summary><div data-draw="alternatieven" data-source="producten schema log">—</div></details>
+<details class="bu-more" id="bu-alts"><summary>Iets anders geven</summary><div data-draw="alternatieven" data-source="producten schema log keuzes instellingen eigenproducten">—</div></details>
 </div>
 
 <div class="bu-card bu-when-binnen" id="bu-snel">
 <div class="bu-card-h"><h2>Snel loggen <span class="bu-h-sub" id="bu-snel-r"></span></h2><span class="bu-saved bu-snel-ok" role="status" hidden>✓ Opgeslagen</span></div>
 <div class="bu-snel" data-draw="snel" data-source="log"></div>
-<button type="button" class="bu-btn bu-block" id="bu-meer-invullen">Meer invullen <small>plas, poep, pijn, voeten…</small></button>
+<h3 class="bu-snel-h">Notities</h3>
+<div class="bu-snel-tekst">
+<div class="bu-f"><label class="t" for="sn-pijn">Pijn of blessure (waar?)</label><input class="bu-in" id="sn-pijn" data-snel="pijn" type="text" autocomplete="off"></div>
+<div class="bu-f"><label class="t" for="sn-voeten">Voeten en kleding</label><input class="bu-in" id="sn-voeten" data-snel="voeten" type="text" autocomplete="off"></div>
+<div class="bu-f bu-f-wide"><label class="t" for="sn-opm">Opmerkingen</label><textarea class="bu-in" id="sn-opm" data-snel="opmerking" rows="2"></textarea></div>
+</div>
 </div>
 
 <div class="bu-when-onderweg"><button type="button" class="bu-btn ghost bu-block" id="bu-vorige-log" hidden>Vorige ronde aanvullen</button></div>
@@ -569,7 +696,10 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-segp" id="bu-seg-zoeken" data-segp="zoeken" role="tabpanel">
 <div class="bu-card" id="zoeker">
 <div class="bu-card-h"><h2>Wat wil de loper?</h2></div>
-<p class="bu-muted">Kies wat de loper de volgende ronde wil. Je ziet fles + greep die dan mogen. "Kies" zet het bij Klaarzetten op Nu.</p>
+<p class="bu-muted">Kies wat de loper de volgende ronde wil: eerst het drinken, dan het eten. Je ziet steeds koolhydraten en natrium van fles en greep samen. "Kies" zet het bij Klaarzetten op Nu.</p>
+<h3 class="bu-sect">1. Drinken</h3>
+<div data-draw="zoek-drank" data-source="schema keuzes"></div>
+<h3 class="bu-sect">2. Eten erbij</h3>
 <div class="bu-zk">
 <div class="bu-f"><span class="t">Smaak</span><div class="bu-pills">
 <label class="bu-pill"><input type="radio" name="zk-smaak" value="" checked><span>Alles</span></label>
@@ -585,7 +715,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <label class="bu-pill"><input type="radio" name="zk-temp" value="warm"><span>Warm</span></label>
 <label class="bu-pill"><input type="radio" name="zk-temp" value="koud"><span>Koud of fris</span></label></div></div>
 </div>
-<div data-draw="zoeker" data-source="producten schema" style="margin-top:12px">—</div>
+<div data-draw="zoeker" data-source="producten schema keuzes instellingen eigenproducten" style="margin-top:12px">—</div>
 </div>
 <div class="bu-card" id="cafeine">
 <div class="bu-card-h"><h2>Cafeïne</h2></div>
@@ -604,8 +734,9 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 
 <div class="bu-segp" id="bu-seg-bakken" data-segp="bakken" role="tabpanel" hidden>
 <div class="bu-card" id="bakken">
-<div class="bu-card-h"><h2>Bakken</h2><span class="bu-muted">tik voor de inhoud</span></div>
-<div class="bu-bins" data-draw="bakken" data-source="bakken">—</div>
+<div class="bu-card-h"><h2>Bakken</h2><span class="bu-muted">tik voor inhoud en voorraad</span></div>
+<button type="button" class="bu-btn pri bu-block bu-scanbtn" id="bu-scan-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Scan producten in of uit een bak</button>
+<div class="bu-bins" data-draw="bakken" data-source="bakken voorraad producten eigenproducten">—</div>
 <h3 class="bu-sect">Combinaties</h3>
 <ul class="bu-plain bu-muted">
 <li>Carb &amp; Electrolyte + greep uit bak 2, 3, 5 of 6.</li>
@@ -629,7 +760,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 </div>
 <div class="bu-card" id="schema">
 <div class="bu-card-h"><h2>Voorbeeldschema</h2></div>
-<p class="bu-muted">Doel per ronde: 500 ml vocht, ca. 500 mg natrium, 50–60 g koolhydraten (1 fles + 1 greep). CE = Carb &amp; Electrolyte, CO = 1 portie Carb Only. Na ronde 40 herhaalt het patroon van rondes 13–36.</p>
+<p class="bu-muted">Doel per ronde: 500 ml vocht, <span data-draw="doel-info" data-source="instellingen"></span> (1 fles + 1 greep; aan te passen onder Meer › Start). CE = Carb &amp; Electrolyte, CO = 1 portie Carb Only. Na ronde 40 herhaalt het patroon van rondes 13–36.</p>
 <details class="bu-more" id="bu-schema-alle"><summary>Toon het hele schema (alle rondes)</summary>
 <div class="bu-tablewrap">
 <table data-source="schema" data-row-key="ronde">
@@ -661,12 +792,12 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-card-h"><h2>Instellingen</h2></div>
 <div class="bu-set-body">
 <h3>Alarm en scherm</h3>
-<div class="bu-setrow"><div><b>Geluid en trillen <span class="bu-state on" id="bu-sound-st">Aan</span></b><small>Piep op 5 en 3 min voor de start en bij het vooralarm.</small></div>
+<div class="bu-setrow"><div><b>Geluid en trillen <span class="bu-state on" id="bu-sound-st">Aan</span></b><small>Piep op 5 min voor de start, op 3, 2 en 1 min net zo vaak als de bel bij de wedstrijd (3, 2, 1 keer), en bij het vooralarm.</small></div>
 <button type="button" class="bu-btn sm" id="bu-sound" hidden>Zet aan</button><button type="button" class="bu-btn sm" id="bu-sound-off">Zet uit</button></div>
 <div class="bu-setrow"><div><b>Alarmvolume</b><small>Alleen voor dit toestel. Trillen en knipperen blijven gelijk.</small></div>
 <div class="bu-volrow"><div class="bu-seg bu-vol" role="group" aria-label="Alarmvolume"><button type="button" data-vol="zacht" aria-pressed="false">Zacht</button><button type="button" data-vol="normaal" aria-pressed="true">Normaal</button><button type="button" data-vol="hard" aria-pressed="false">Hard</button></div>
 <button type="button" class="bu-btn sm" id="bu-vol-test">Probeer</button></div></div>
-<div class="bu-setrow"><div><b>Test alarm</b><small>Hoe klinkt het op deze telefoon?</small></div><button type="button" class="bu-btn sm warn" id="bu-test-alarm">Test alarm</button></div>
+<div class="bu-setrow"><div><b>Test alarm</b><small>Hoe klinkt het op deze telefoon? (3 piepjes, zoals op 3 minuten)</small></div><button type="button" class="bu-btn sm warn" id="bu-test-alarm">Test alarm</button></div>
 <div class="bu-setrow"><div><b>Scherm aan houden</b><small>Alarm werkt alleen met de app open en het scherm aan.</small></div>
 <button type="button" class="bu-btn sm" id="bu-wake">Aanzetten</button><span class="bu-msg bu-ok" id="bu-wake-ok" hidden>✓ Scherm blijft aan</span></div>
 <p class="bu-msg bu-wa" id="bu-wake-bad" hidden>Lukt niet in deze browser. Zet de automatische schermvergrendeling tijdelijk uit in de instellingen van je telefoon.</p>
@@ -681,6 +812,14 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 </div>
 <p class="bu-muted" data-draw="nu-sub">—</p>
 <p class="bu-muted">Elk heel uur na de start begint een ronde. Rondes, klaarzetten, lamp en alarm rekenen vanaf deze tijd. Alleen aanpassen als de start verschuift.</p>
+<h3 id="bu-doel-kop">Doel per ronde (fles + greep)</h3>
+<p class="bu-muted">Per wedstrijd of simulatie in te stellen, bijvoorbeeld minder natrium als het koud is. Groen bij Klaarzetten en bij het kiezen betekent: binnen dit doel.</p>
+<div class="bu-doel">
+<div class="bu-f"><span class="t">Koolhydraten per ronde (g)</span><div class="bu-doel-r"><input class="bu-in" id="bu-doel-kh-min" type="number" min="0" step="5" inputmode="numeric" aria-label="Koolhydraten van (gram)"><span>tot</span><input class="bu-in" id="bu-doel-kh-max" type="number" min="0" step="5" inputmode="numeric" aria-label="Koolhydraten tot (gram)"></div></div>
+<div class="bu-f"><span class="t">Natrium per ronde (mg)</span><div class="bu-doel-r"><input class="bu-in" id="bu-doel-na-min" type="number" min="0" step="50" inputmode="numeric" aria-label="Natrium van (milligram)"><span>tot</span><input class="bu-in" id="bu-doel-na-max" type="number" min="0" step="50" inputmode="numeric" aria-label="Natrium tot (milligram)"></div></div>
+</div>
+<div class="bu-row"><button type="button" class="bu-btn pri" id="bu-doel-save">Opslaan</button><button type="button" class="bu-btn ghost" id="bu-doel-std">Standaard: 50–60 g, 400–700 mg</button><span class="bu-msg bu-ok" id="bu-doel-ok" role="status" hidden>✓ Opgeslagen</span></div>
+<p class="bu-msg bu-ba" id="bu-doel-bad" hidden></p>
 <h3>Locatie en lamp</h3>
 <p class="bu-muted" data-draw="loc-info">—</p>
 <div class="bu-fields">
@@ -696,6 +835,32 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 </div>
 </section>
 <section class="bu-card bu-pwa-card"><div id="bu-pwa"></div></section>
+<section class="bu-card" id="bu-einde-kaart">
+<div class="bu-card-h"><h2>Wedstrijd</h2></div>
+<p class="bu-muted" data-draw="einde-st" data-source="instellingen log protocol">—</p>
+<div class="bu-row">
+<button type="button" class="bu-btn warn" id="bu-einde">Wedstrijd beëindigen</button>
+<button type="button" class="bu-btn danger" id="bu-einde-ok" hidden>Ja, nu beëindigen</button>
+<button type="button" class="bu-btn" id="bu-hervat" hidden>Toch doorgaan</button>
+<button type="button" class="bu-btn" id="bu-nieuw">Nieuwe wedstrijd</button>
+</div>
+<p class="bu-msg bu-wa" id="bu-einde-msg" hidden>Weet je het zeker? De klok en de alarmen stoppen nu. Er wordt niets gewist.</p>
+<div class="bu-nieuw" id="bu-nieuw-p" hidden>
+<h3>Nieuwe wedstrijd</h3>
+<p class="bu-msg bu-wa" id="bu-nieuw-wat"></p>
+<div class="bu-row"><button type="button" class="bu-btn" id="bu-nieuw-csv">Exporteer eerst CSV</button></div>
+<label class="t bu-muted" for="bu-nieuw-start">Start ronde 1 van de nieuwe wedstrijd</label>
+<div class="bu-row"><input class="bu-in" id="bu-nieuw-start" type="datetime-local" style="flex:1 1 200px;width:auto"></div>
+<span class="t bu-muted">Doel per ronde voor deze wedstrijd (fles + greep)</span>
+<div class="bu-doel">
+<div class="bu-f"><span class="t">Koolhydraten (g)</span><div class="bu-doel-r"><input class="bu-in" id="bu-nd-kh-min" type="number" min="0" step="5" inputmode="numeric" aria-label="Koolhydraten van (gram)"><span>tot</span><input class="bu-in" id="bu-nd-kh-max" type="number" min="0" step="5" inputmode="numeric" aria-label="Koolhydraten tot (gram)"></div></div>
+<div class="bu-f"><span class="t">Natrium (mg)</span><div class="bu-doel-r"><input class="bu-in" id="bu-nd-na-min" type="number" min="0" step="50" inputmode="numeric" aria-label="Natrium van (milligram)"><span>tot</span><input class="bu-in" id="bu-nd-na-max" type="number" min="0" step="50" inputmode="numeric" aria-label="Natrium tot (milligram)"></div></div>
+</div>
+<p class="bu-msg bu-ba" id="bu-nieuw-bad" hidden>Ongeldige datum of tijd</p>
+<div class="bu-row"><button type="button" class="bu-btn danger" id="bu-nieuw-ok">Wis en begin opnieuw</button><button type="button" class="bu-btn ghost" id="bu-nieuw-annuleer">Annuleer</button></div>
+</div>
+<div class="bu-msg bu-ok" id="bu-nieuw-done" role="status" hidden><span id="bu-nieuw-done-t"></span><button type="button" class="bu-linkbtn" id="bu-nieuw-undo">Ongedaan maken</button></div>
+</section>
 <section class="bu-card" id="bu-data">
 <div class="bu-card-h"><h2>Rondelog</h2></div>
 <div class="bu-row">
@@ -710,7 +875,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <section class="bu-card" id="crew">
 <div class="bu-card-h"><h2>Crewrollen</h2></div>
 <div class="bu-roles">
-<div><h3>1. Crewbaas: tijd en observatie</h3><p>Klok bewaken, 5 en 3 minuten roepen · loper observeren · rondelog bijhouden · beslist bij rode vlaggen.</p></div>
+<div><h3>1. Crewbaas: tijd en observatie</h3><p>Klok bewaken, 5, 3, 2 en 1 minuut roepen · loper observeren · rondelog bijhouden · beslist bij rode vlaggen.</p></div>
 <div><h3>2. Drinken en eten</h3><p>Fles en greep klaarzetten · cafeïne alleen na overleg.</p></div>
 <div><h3>3. Voeten en kleding</h3><p>Stoel klaar · sokken, smeren · lagen · hoofdlamp en heuplamp, reservebatterijen in het basecamp.</p></div>
 </div>
@@ -727,7 +892,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <button type="button" class="bu-btn" id="sim-pop">Toon klaarzet-pop-up</button>
 <button type="button" class="bu-btn warn" id="sim-stop">Stop test, wis testdata</button>
 </div>
-<p class="bu-muted">"Loper komt nu binnen" zet de klok op 50 minuten in de testronde en drukt op Loper is binnen. Met "Naar 5 min voor de start" hoor je het alarm op 5 en 3 minuten.</p>
+<p class="bu-muted">"Loper komt nu binnen" zet de klok op 50 minuten in de testronde en drukt op Loper is binnen. Met "Naar 5 min voor de start" hoor je het alarm op 5, 3, 2 en 1 minuut.</p>
 </section>
 </section>
 </main>
@@ -844,6 +1009,51 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-f"><label class="t" for="lf-voet">Voeten en kleding</label><input class="bu-in" id="lf-voet" name="voeten" type="text"></div>
 <div class="bu-f" style="grid-column:1/-1"><label class="t" for="lf-opm">Opmerkingen</label><textarea class="bu-in" id="lf-opm" name="opmerking" rows="2"></textarea></div>
 </div></fieldset>
+</form>
+</section>
+<section class="bu-ov bu-sheet bu-scan" id="bu-scan" hidden role="dialog" aria-modal="true" aria-labelledby="bu-scan-h" tabindex="-1" data-mode="in">
+<div class="bu-sheet-h"><h2 id="bu-scan-h">Scannen</h2><button type="button" class="bu-x" data-close aria-label="Sluiten">×</button></div>
+<div class="bu-scan-mode" role="group" aria-label="In of uit de bak">
+<button type="button" data-scanmode="in" aria-pressed="true">＋ In de bak</button>
+<button type="button" data-scanmode="uit" aria-pressed="false">− Uit de bak</button>
+</div>
+<div class="bu-bakkies" id="bu-scan-bakken" role="group" aria-label="Welke bak"></div>
+<p class="bu-scan-baknaam" id="bu-scan-baknaam"></p>
+<div class="bu-scan-cam" id="bu-scan-cam">
+<video id="bu-scan-video" playsinline muted autoplay aria-label="Camerabeeld"></video>
+<div class="bu-scan-frame" aria-hidden="true"><i></i></div>
+<button type="button" class="bu-scan-lamp" id="bu-scan-lamp" aria-pressed="false" hidden>Lamp</button>
+<p class="bu-scan-status" id="bu-scan-status" role="status">Camera starten…</p>
+<button type="button" class="bu-btn bu-scan-cambtn" id="bu-scan-retry" hidden>Camera opnieuw proberen</button>
+</div>
+<div class="bu-scan-res" id="bu-scan-res" aria-live="polite"></div>
+<form class="bu-scan-hand" id="bu-scan-form" autocomplete="off">
+<label for="bu-scan-code" class="bu-muted">Lukt de camera niet? Typ de cijfers onder de streepjes, of gebruik een handscanner.</label>
+<div class="bu-row"><input class="bu-in" id="bu-scan-code" type="text" inputmode="numeric" enterkeyhint="go" placeholder="Barcode, bv. 8712345678906" autocomplete="off" autocorrect="off" spellcheck="false"><button type="submit" class="bu-btn">OK</button></div>
+</form>
+<h3 class="bu-sect" id="bu-scan-inh-h">In deze bak</h3>
+<div class="bu-vrl" data-draw="scan-inhoud" data-source="voorraad producten eigenproducten"></div>
+<div class="bu-sheet-f"><button type="button" class="bu-btn pri" data-close>Klaar</button></div>
+</section>
+<section class="bu-ov bu-sheet" id="bu-pf" hidden role="dialog" aria-modal="true" aria-labelledby="bu-pf-h" tabindex="-1">
+<div class="bu-sheet-h"><h2 id="bu-pf-h">Nieuw product</h2><button type="button" class="bu-x" data-close aria-label="Sluiten">×</button></div>
+<p class="bu-pf-off" id="bu-pf-off"></p>
+<form class="bu-pf-g" id="bu-pf-form" autocomplete="off" novalidate>
+<label>Naam<input class="bu-in" name="product" required placeholder="bv. Broodje kaas" autocomplete="off"></label>
+<label>Portie (1 greep)<input class="bu-in" name="portie" placeholder="bv. 1 stuk, 50 g" autocomplete="off"></label>
+<div class="bu-pf-2">
+<label>Koolhydraten (g)<input class="bu-in" name="kh" type="text" inputmode="decimal" placeholder="bv. 30"></label>
+<label>Natrium (mg)<input class="bu-in" name="na" type="text" inputmode="numeric" placeholder="bv. 200"></label>
+</div>
+<label>Of: zout op de verpakking (g) <small class="bu-muted">wordt omgerekend naar natrium (× 400)</small><input class="bu-in" name="zout" type="text" inputmode="decimal" placeholder="bv. 0,5"></label>
+<div><span class="bu-muted" style="font-weight:700">Bak</span><div class="bu-bakkies" id="bu-pf-bak" role="group" aria-label="Bak" style="margin-top:6px"></div></div>
+<p class="bu-muted" id="bu-pf-code" hidden></p>
+<p class="bu-msg bu-ba" id="bu-pf-bad" hidden>Vul een naam in.</p>
+<div class="bu-sheet-f" style="margin-top:4px">
+<button type="button" class="bu-btn danger" id="bu-pf-del" hidden>Verwijderen</button>
+<button type="button" class="bu-btn" data-close>Annuleren</button>
+<button type="submit" class="bu-btn pri" id="bu-pf-ok">Opslaan</button>
+</div>
 </form>
 </section>
 <section class="bu-ov bu-loper" id="bu-loper" hidden role="dialog" aria-modal="true" aria-label="Loperscherm" tabindex="-1">

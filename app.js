@@ -1,6 +1,6 @@
 (function () {
 const H = 3600000;
-const KAF_MAX = 498, KH_MIN = 50, KH_MAX = 60;
+const KAF_MAX = 498;
 const BU = window.BU = {offset: 0, sound: false, ac: null, localStart: null, lastRound: null, alerted: {}, wake: null, filter: {nu: false, moment: '', bak: ''}, ovStack: []};
 BU.sim = 0;
 BU.now = () => Date.now() + BU.sim;
@@ -69,7 +69,33 @@ BU.lampNodig = function (n) {
   return false;
 };
 BU.startSaved = function () { const s = dash.data('instellingen'); return !!BU.localStart || (s.status === 'ok' && s.data.some((x) => x.id === 'start')); };
-BU.cur = function (t = BU.now()) { const st = BU.start().getTime(); return t < st ? 0 : Math.floor((t - st) / H) + 1; };
+/* ---------- Wedstrijd beëindigen ----------
+   instellingen/einde = {tijd (ISO), ronde}; in de testmodus instellingen/einde-test (wordt bij "Stop test" gewist).
+   Telt alleen als het einde ná de huidige start ligt: een nieuwe, latere starttijd = nieuwe wedstrijd.
+   Na het einde blijft BU.cur op de laatste ronde staan en zijn alle alarmen en meldingen uit.
+   BU.eindeLokaal[id]: rij of null zodra deze telefoon het zelf zet (werkt dan meteen, ook als opslaan nog loopt). */
+BU.eindeLokaal = {};
+BU.eindeId = () => (BU.sim ? 'einde-test' : 'einde');
+BU.einde = function () {
+  const id = BU.eindeId();
+  let r;
+  if (Object.prototype.hasOwnProperty.call(BU.eindeLokaal, id)) r = BU.eindeLokaal[id];
+  else { const s = dash.data('instellingen'); r = s.status === 'ok' ? s.data.find((x) => x.id === id) || null : null; }
+  const t = r && r.tijd ? new Date(r.tijd).getTime() : NaN;
+  return isNaN(t) || t < BU.start().getTime() ? null : {t, tijd: new Date(t)};
+};
+BU.gestopt = () => !!BU.einde();
+BU.cur = function (t = BU.now()) {
+  const st = BU.start().getTime(); const e = BU.einde();
+  if (e && t > e.t) t = e.t;
+  return t < st ? 0 : Math.floor((t - st) / H) + 1;
+};
+/* Gelopen rondes: de laatste ronde telt alleen mee als de loper binnen is gekomen */
+BU.rondesGelopen = function () {
+  const n = BU.cur(); if (n < 1) return 0;
+  const l = BU.logRow(n);
+  return BU.isBinnen(n) || (l && BU.sec(l.rondetijd)) ? n : n - 1;
+};
 BU.roundStart = function (n) { return new Date(BU.start().getTime() + (n - 1) * H); };
 BU.isDay = function (n) { const h = BU.roundStart(Math.max(n, 1)).getHours(); return h >= 8 && h <= 19; };
 BU.etmaal = (n) => Math.ceil(n / 24);
@@ -119,11 +145,32 @@ BU.mag = function (p, n) {
   if (p.product === 'Noodles') return [true, 'af en toe, niet 2 rondes achter elkaar'];
   return [true, ''];
 };
+/* ---------- Drinken: eerst de fles, dan het eten dat erbij past ----------
+   Per fles koolhydraten en natrium. Water en water + capsules krijgen 2 grepen (zoals in het plan). */
+const DRANKEN = [
+  {k: 'CE', naam: 'Carb & Electrolyte', kh: 30, na: 500},
+  {k: 'CECO', naam: 'CE + 1 portie CO', kh: 60, na: 500},
+  {k: 'CO', naam: 'Carb Only', kh: 30, na: 0},
+  {k: 'CO2', naam: 'Carb Only + 2 capsules', kh: 30, na: 500},
+  {k: 'W2', naam: 'Water + 2 capsules', kh: 0, na: 500, grepen: 2},
+  {k: 'W', naam: 'Water', kh: 0, na: 0, grepen: 2}
+];
+BU.DRANKEN = DRANKEN;
+const isCE = (f) => f.k === 'CE' || f.k === 'CECO';
+/* Tekst uit het schema of een keuze ("Carb Only", "CE + 1 portie CO", "Water + 2 capsules") -> drank */
 BU.fles = function (f) {
-  f = String(f || '');
-  if (/^Carb Only/.test(f)) return {k: 'CO', naam: 'Carb Only', kh: 30, na: 0};
-  if (/^Water/.test(f)) return {k: 'W', naam: 'Water + 2 capsules', kh: 0, na: 500};
-  return {k: 'CE', naam: 'Carb & Electrolyte', kh: 30, na: 500};
+  f = String(f || '').trim(); const cap = /capsule/i.test(f);
+  if (/^(CE|Carb & Electrolyte)\s*\+\s*(1 portie )?(CO|Carb Only)/i.test(f)) return DRANKEN[1];
+  if (/^(Carb Only|CO\b)/i.test(f)) return cap ? DRANKEN[3] : DRANKEN[2];
+  if (/^(gewoon )?water/i.test(f)) return cap ? DRANKEN[4] : DRANKEN[5];
+  return DRANKEN[0];
+};
+/* Gekozen drank voor ronde n: wat de crew net aantikte, anders de gekozen fles, anders het schema */
+BU.drank = null;
+BU.drankVoor = function (n) {
+  if (BU.drank && BU.drank.n === n) { const d = DRANKEN.find((x) => x.k === BU.drank.k); if (d) return d; }
+  const k = BU.keuze(n); if (k && k.fles) return BU.fles(k.fles);
+  const s = BU.schemaRow(n); return BU.fles(s.row ? s.row.fles : '');
 };
 BU.prevGreep = function (n) {
   const l = BU.logRows().find((r) => +r.ronde === n - 1);
@@ -142,8 +189,25 @@ function mk(tag, cls, text, attrs) {
   return e;
 }
 function chip(bak) { const c = mk('span', 'bu-chip', 'bak ' + bak); c.style.background = BAKKLEUR[bak] || '#64748b'; return c; }
-function khClass(kh) { return kh >= KH_MIN && kh <= KH_MAX ? 'bu-ok' : 'bu-wa'; }
-function naClass(na) { return na >= 400 && na <= 700 ? 'bu-ok' : 'bu-wa'; }
+/* ---------- Doel per ronde (fles + greep), per wedstrijd in te stellen onder Meer › Start ----------
+   instellingen/doel = {khMin, khMax, naMin, naMax}; zonder rij geldt DOEL_STD. */
+const DOEL_STD = {khMin: 50, khMax: 60, naMin: 400, naMax: 700};
+BU.DOEL_STD = DOEL_STD;
+BU.doel = function () {
+  const s = dash.data('instellingen'); const r = s.status === 'ok' ? s.data.find((x) => x.id === 'doel') : null;
+  const d = Object.assign({}, DOEL_STD);
+  if (r) for (const k of Object.keys(DOEL_STD)) if (r[k] != null && r[k] !== '' && isFinite(+r[k])) d[k] = +r[k];
+  return d;
+};
+BU.doelKort = (d = BU.doel()) => d.khMin + '–' + d.khMax + ' g KH, ' + d.naMin + '–' + d.naMax + ' mg Na';
+BU.doelLang = (d = BU.doel()) => d.khMin + ' tot ' + d.khMax + ' g koolhydraten en ' + d.naMin + ' tot ' + d.naMax + ' mg natrium';
+/* Hoe ver een combinatie van het midden van het doel zit (lager = beter) */
+BU.doelScore = function (o, d = BU.doel()) {
+  const km = (d.khMin + d.khMax) / 2, nm = (d.naMin + d.naMax) / 2;
+  return Math.abs((o.kh == null ? km : o.kh) - km) + Math.abs((o.na == null ? nm : o.na) - nm) / 50;
+};
+function khClass(kh) { const d = BU.doel(); return kh >= d.khMin && kh <= d.khMax ? 'bu-ok' : 'bu-wa'; }
+function naClass(na) { const d = BU.doel(); return na >= d.naMin && na <= d.naMax ? 'bu-ok' : 'bu-wa'; }
 BU.binName = function (bak) { const b = dash.data('bakken'); const r = b.status === 'ok' ? b.data.find((x) => String(x.bak) === String(bak)) : null; return r ? r.naam : ''; };
 function loadBinColors() { const b = dash.data('bakken'); if (b.status === 'ok') b.data.forEach((r) => { BAKKLEUR[r.bak] = r.kleur; }); }
 
@@ -166,7 +230,23 @@ const IC = {
   greep: [['circle', {cx: 12, cy: 12, r: 8.5}], ['path', {d: 'M9 9.5h.01M14.5 8.5h.01M15 14h.01M10 14.5h.01M12 12h.01'}]],
   lamp: [['path', {d: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z'}]],
   koffie: [['path', {d: 'M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v2.5M12 3.5v2.5'}]],
-  waarsch: [['path', {d: 'M12 3.5 2.5 20h19z'}], ['path', {d: 'M12 10v4.5M12 17.5h.01'}]]
+  waarsch: [['path', {d: 'M12 3.5 2.5 20h19z'}], ['path', {d: 'M12 10v4.5M12 17.5h.01'}]],
+  /* Snel loggen: misselijk, ja/nee-klachten, temperatuur, toilet */
+  misselijk1: FACE.concat([['path', {d: 'M8.5 14.5a4.5 4.5 0 0 0 7 0'}]]),
+  misselijk2: FACE.concat([['path', {d: 'M8 15.5c1.3-1.3 2.7 1.3 4 0s2.7-1.3 4 0'}]]),
+  misselijk3: [['circle', {cx: 12, cy: 12, r: 9}], ['path', {d: 'M8 8.5l2 2M10 8.5l-2 2M14 8.5l2 2M16 8.5l-2 2M8 16c1.3-1.3 2.7 1.3 4 0s2.7-1.3 4 0'}]],
+  check: [['path', {d: 'M5 12.5l4.5 4.5L19 7.5'}]],
+  vraag: [['circle', {cx: 12, cy: 12, r: 9}], ['path', {d: 'M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8v.5M12 17h.01'}]],
+  kramp: [['path', {d: 'M13 2.5 5 13.5h6l-1 8 8-11h-6z'}]],
+  dorst: [['path', {d: 'M12 3.5s-6 6.4-6 10.5a6 6 0 0 0 12 0c0-4.1-6-10.5-6-10.5z'}]],
+  koud: [['path', {d: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2'}]],
+  temp: [['path', {d: 'M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z'}], ['path', {d: 'M12 9v7'}]],
+  warm: [['circle', {cx: 12, cy: 12, r: 4}], ['path', {d: 'M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8'}]],
+  poepHard: [['circle', {cx: 6.5, cy: 13, r: 2.5}], ['circle', {cx: 12, cy: 11, r: 2.5}], ['circle', {cx: 17.5, cy: 13, r: 2.5}]],
+  poepNormaal: [['rect', {x: 3, y: 8.5, width: 18, height: 7, rx: 3.5}]],
+  poepZacht: [['path', {d: 'M4 16.5c0-3 2-4.5 4-4.5.5-2 2-3.5 4-3.5s3.5 1.5 4 3.5c2 0 4 1.5 4 4.5z'}]],
+  poepWater: [['path', {d: 'M3 9c1.5 1.5 3 1.5 4.5 0s3-1.5 4.5 0 3 1.5 4.5 0 3-1.5 4.5 0M3 15c1.5 1.5 3 1.5 4.5 0s3-1.5 4.5 0 3 1.5 4.5 0 3-1.5 4.5 0'}]],
+  poepBloed: [['path', {d: 'M12 3.5s-6 6.4-6 10.5a6 6 0 0 0 12 0c0-4.1-6-10.5-6-10.5z', fill: 'currentColor'}]]
 };
 function ico(name, cls) {
   const s = document.createElementNS(SVGNS, 'svg');
@@ -192,7 +272,7 @@ BU.aftelTekst = function (ms) {
 };
 
 /* ---------- Bovenbalk ---------- */
-function redrawAll() { ['geven', 'pop', 'alternatieven', 'zoeker', 'lamp-info', 'loc-info', 'caf', 'ruiltabel', 'schema', 'proto-timer', 'nu-sub', 'klaar', 'snel', 'bijsturen', 'bijsturen-alle', 'logtabel', 'loper'].forEach((d) => dash.draw(d)); syncPage(); }
+function redrawAll() { ['geven', 'pop', 'alternatieven', 'zoek-drank', 'zoeker', 'doel-info', 'lamp-info', 'loc-info', 'caf', 'ruiltabel', 'schema', 'proto-timer', 'nu-sub', 'klaar', 'snel', 'bijsturen', 'bijsturen-alle', 'logtabel', 'loper', 'einde-st'].forEach((d) => dash.draw(d)); syncPage(); }
 dash.draw('nu-ronde', {
   mount(el) {
     const tick = () => {
@@ -215,17 +295,19 @@ dash.draw('nu-aftel', {
     const tv = mk('span', 'bu-aftel-t'), lv = mk('small', 'bu-aftel-l');
     el.replaceChildren(lv, tv);
     const tick = () => { const n = BU.cur(); const nextD = BU.roundStart(n + 1); const ms = nextD.getTime() - BU.now();
-      const t = BU.aftelTekst(ms);
-      const l = 'start R' + (n + 1) + ' · ' + hm(nextD);
+      const e = BU.einde();
+      /* Beëindigd: geen aftellen meer, alleen wanneer het stopte */
+      const t = e ? hm(e.tijd) : BU.aftelTekst(ms);
+      const l = e ? 'beëindigd om' : 'start R' + (n + 1) + ' · ' + hm(nextD);
       if (tv.textContent !== t) tv.textContent = t;
       const lang = t.length > 5 ? '1' : '';
       if ((el.dataset.lang || '') !== lang) el.dataset.lang = lang;
       if (lv.textContent !== l) lv.textContent = l;
-      const fase = ms <= 3 * 60000 ? '3' : ms <= 5 * 60000 ? '5' : '';
+      const fase = e ? '' : ms <= 3 * 60000 ? '3' : ms <= 5 * 60000 ? '5' : '';
       if ((el.dataset.fase || '') !== fase) el.dataset.fase = fase;
       /* Voortgangsbalk: hoeveel van het huidige uur is verstreken */
       const bar = document.getElementById('bu-hbar');
-      if (bar) { const p = n >= 1 ? Math.min(100, Math.max(0, 100 - ms / H * 100)) : 0; bar.style.width = p.toFixed(1) + '%'; const c = fase ? 'f' + fase : ''; if (bar.className !== c) bar.className = c; }
+      if (bar) { const p = n >= 1 && !e ? Math.min(100, Math.max(0, 100 - ms / H * 100)) : 0; bar.style.width = p.toFixed(1) + '%'; const c = fase ? 'f' + fase : ''; if (bar.className !== c) bar.className = c; }
     };
     tick(); return setInterval(tick, 500);
   },
@@ -233,7 +315,8 @@ dash.draw('nu-aftel', {
 });
 dash.draw('nu-sub', (el) => {
   const st = BU.start(); const n = BU.cur(); const nn = Math.max(n, 1);
-  const fase = n === 0 ? 'nog niet gestart' : (n <= 12 ? 'nacht 1 (tot het ontbijt in ronde 11 alleen vloeibaar en gels)' : (BU.isDay(nn) ? 'overdag' : "'s nachts, nacht " + BU.etmaal(nn)));
+  const e = BU.einde();
+  const fase = e ? 'beëindigd om ' + hm(e.tijd) + ' in ronde ' + n : n === 0 ? 'nog niet gestart' : (n <= 12 ? 'nacht 1 (tot het ontbijt in ronde 11 alleen vloeibaar en gels)' : (BU.isDay(nn) ? 'overdag' : "'s nachts, nacht " + BU.etmaal(nn)));
   el.textContent = 'Start ronde 1: ' + DAGEN[st.getDay()] + ' ' + dmy(st) + ' ' + hm(st) + (BU.startSaved() ? '' : ' (standaard, nog niet opgeslagen)') + ' · ' + fase;
 });
 /* Alarmvolume per toestel (localStorage 'bu-volume', niet in de gedeelde db).
@@ -248,15 +331,21 @@ function toon(t, f, top) {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(top, t + 0.01); g.gain.setValueAtTime(top, t + 0.2); g.gain.linearRampToValueAtTime(0, t + 0.22);
   o.start(t); o.stop(t + 0.24);
 }
-function beep(times) {
+/* Soorten piep: standaard (snel achter elkaar), 'bel' (los te tellen, zoals de bellen bij de wedstrijd)
+   en 'laag' (lagere toon, voor de eigen waarschuwing op 5 minuten: geen bel). */
+const PIEP = {std: {f: [2600, 2000], pauze: 0.1}, bel: {f: [2600, 2000], pauze: 0.55}, laag: {f: [1400, 1050], pauze: 0.1}};
+function beep(times, soort) {
   if (!BU.sound) return;
-  try { navigator.vibrate && navigator.vibrate(times >= 3 ? [400, 150, 400, 150, 400] : [400, 150, 400]); } catch (e) {}
+  const s = PIEP[soort] || PIEP.std;
+  /* Bij een bel trilt het net zo vaak als er gebeld wordt */
+  const tril = soort === 'bel' ? Array.from({length: times * 2 - 1}, (_, i) => (i % 2 ? 500 : 400)) : times >= 3 ? [400, 150, 400, 150, 400] : [400, 150, 400];
+  try { navigator.vibrate && navigator.vibrate(tril); } catch (e) {}
   if (!BU.ac) return;
   const top = BU.gain();
   let t = BU.ac.currentTime + 0.05;
   for (let i = 0; i < times; i++) {
-    for (const f of [2600, 2000]) { toon(t, f, top); t += 0.25; }
-    t += 0.1;
+    for (const f of s.f) { toon(t, f, top); t += 0.25; }
+    t += s.pauze;
   }
 }
 /* Scherm kort laten knipperen (overlay #bu-flash), als trillen niet kan (iPhone) */
@@ -269,22 +358,32 @@ BU.flash = function (kleur) {
 };
 BU.kanTrillen = () => typeof navigator.vibrate === 'function';
 /* Alarm = piep (+ trillen) en, zonder trillen, knipperen. Alleen als geluid aan staat. */
-function alarm(times, kleur) {
-  beep(times);
+function alarm(times, kleur, soort) {
+  beep(times, soort);
   if (BU.sound && !BU.kanTrillen()) BU.flash(kleur);
 }
 BU.alarm = alarm;
+/* Aftellen naar de start, gelijk met de bellen van de wedstrijd: 3 bellen op 3 minuten, 2 op 2 minuten,
+   1 op 1 minuut voor de start. Op 5 minuten een eigen waarschuwing (lagere toon, geen bel).
+   BU.startFase(rem): de fase bij rem ms tot de start, of null. */
+BU.STARTFASEN = [
+  {min: 1, cls: 'a1', tekst: '1 MINUUT · 1 bel: in het startvak, klaar voor de start', loper: 'In het startvak: klaar voor de start', piep: 1, soort: 'bel', kleur: '#f87171'},
+  {min: 2, cls: 'a2', tekst: '2 MINUTEN · 2 bellen: naar het startvak', loper: 'Naar het startvak', piep: 2, soort: 'bel', kleur: '#f87171'},
+  {min: 3, cls: 'a3', tekst: '3 MINUTEN · 3 bellen: opstaan, balans checken, naar het startvak', loper: 'Opstaan, naar het startvak', piep: 3, soort: 'bel', kleur: '#f87171'},
+  {min: 5, cls: 'a5', tekst: '5 MINUTEN tot de start', loper: 'Nog 5 minuten: opstaan en klaarmaken', piep: 2, soort: 'laag', kleur: '#fbbf24'}
+];
+BU.startFase = (rem) => (rem > 0 ? BU.STARTFASEN.find((f) => rem <= f.min * 60000) || null : null);
 dash.draw('nu-alert', {
   mount(el) {
     const tick = () => {
       const n = BU.cur(); const rem = BU.roundStart(n + 1).getTime() - BU.now(); const nx = n + 1;
+      const f = BU.gestopt() ? null : BU.startFase(rem);
       let cls = '', txt = '';
-      if (rem <= 3 * 60000) { cls = 'a3'; txt = '3 MINUTEN: opstaan, balans checken, naar het startvak (ronde ' + nx + ')'; }
-      else if (rem <= 5 * 60000) { cls = 'a5'; txt = '5 MINUTEN tot de start van ronde ' + nx; }
-      else if (n >= 1 && BU.now() - BU.roundStart(n).getTime() < 30000) { cls = 'a0'; txt = 'Ronde ' + n + ' is gestart'; }
+      if (f) { cls = f.cls; txt = f.tekst + (f.min === 5 ? ' van ronde ' + nx : ' (ronde ' + nx + ')'); }
+      else if (!BU.gestopt() && n >= 1 && BU.now() - BU.roundStart(n).getTime() < 30000) { cls = 'a0'; txt = 'Ronde ' + n + ' is gestart'; }
       if (el.className !== 'bu-alert ' + cls) el.className = 'bu-alert ' + cls;
       if (el.textContent !== txt) el.textContent = txt;
-      if (cls === 'a5' || cls === 'a3') { const key = nx + cls; if (!BU.alerted[key]) { BU.alerted[key] = 1; alarm(cls === 'a3' ? 6 : 2, cls === 'a3' ? '#f87171' : '#fbbf24'); } }
+      if (f) { const key = nx + f.cls; if (!BU.alerted[key]) { BU.alerted[key] = 1; alarm(f.piep, f.kleur, f.soort); } }
     };
     tick(); return setInterval(tick, 500);
   },
@@ -312,10 +411,11 @@ function giveCard(n, label, isNext, opt) {
       const b2 = mk('span'); b2.append(mk('b', naClass(+k.na), String(k.na), {'data-source': 'keuzes', 'data-field': 'na', 'data-where': kw}), document.createTextNode(' mg Na'));
       nm.append(a2, b2); c.append(nm);
     }
+    if (k.afwijking) c.append(mk('p', 'bu-wa', 'Wijkt af van het plan: ' + k.afwijking));
     if (+k.cafeine > 0) { const cw = BU.cafOver(n, Math.max(BU.now(), BU.roundStart(n).getTime()), +k.cafeine); if (cw) c.append(mk('p', 'bu-cafwarn', cw)); }
     const back = mk('button', 'bu-btn bu-terug', '↩ Toch het schema: ' + r.fles + ' + ' + r.greep, {type: 'button'});
     back.addEventListener('click', () => BU.del('data/crew/keuze/r' + pad(n, 3)));
-    if (isNext && geef) c.append(BU.geefKnoppen(k.greep, k.fles || r.fles, +k.cafeine || 0));
+    if (isNext && geef) c.append(BU.geefKnoppen(k.greep === 'Niets' ? '' : k.greep, k.fles || r.fles, +k.cafeine || 0));
     c.append(back);
     if (isNext) c.append(BU.andersKnop());
     return c;
@@ -379,46 +479,75 @@ dash.draw('geven', (el) => {
   const m = BU.kijkRonde(), nx = BU.cur() + 1;
   el.replaceChildren(giveCard(m, m === nx ? 'Volgende start' : (m === BU.cur() ? 'Nu onderweg' : (m < BU.cur() ? 'Geweest' : 'Later')), m === nx, {geef: false}));
 });
+/* Drankkeuze voor ronde n (gedeeld door Iets anders geven en Wat wil de loper?) */
+function drankKiezer(n) {
+  const cur = BU.drankVoor(n); const s = BU.schemaRow(n); const plan = s.row ? BU.fles(s.row.fles) : null;
+  const box = mk('div', 'bu-drank', null, {role: 'group', 'aria-label': 'Drinken voor ronde ' + n});
+  for (const d of DRANKEN) {
+    const b = mk('button', 'bu-dk', null, {type: 'button', 'aria-pressed': String(d.k === cur.k)});
+    const t = mk('b', null, d.naam); if (plan && plan.k === d.k) t.append(mk('span', 'bu-dk-s', 'schema'));
+    b.append(t, mk('small', null, d.kh + ' g KH · ' + d.na + ' mg Na' + (d.grepen ? ' · 2 grepen' : '')));
+    b.addEventListener('click', () => { BU.drank = {n, k: d.k}; ['alternatieven', 'zoek-drank', 'zoeker'].forEach((x) => dash.draw(x)); });
+    box.append(b);
+  }
+  return box;
+}
 dash.draw('alternatieven', (el) => {
   loadBinColors();
   const pr = dash.data('producten');
   if (pr.status !== 'ok') { el.textContent = pr.status === 'error' ? 'Producten konden niet laden.' : '—'; return; }
   const n = Math.max(1, BU.cur() + 1); const s = BU.schemaRow(n);
   if (!s.row) { el.textContent = '—'; return; }
-  const f = BU.fles(s.row.fles); const prev = BU.prevGreep(n);
-  let list = pr.data.filter((p) => p.soort === 'greep');
-  if (f.k === 'CO') list = list.filter((p) => p.product === 'Zoute pepsels' || p.product === 'Noodles');
-  else if (f.k === 'W') list = list.filter((p) => p.bak === '2' || p.bak === '3');
-  else list = list.filter((p) => ['2', '3', '5', '6'].includes(String(p.bak)) && (+p.na) * (+p.perGreep || 1) <= 150);
-  const out = [];
-  for (const p of list) {
-    let [ok, why] = BU.mag(p, n);
-    if (p.product === 'Noodles' && /noodle/i.test(prev)) ok = false;
-    if (!ok || s.row.greep.toLowerCase().includes(p.product.toLowerCase())) continue;
-    const q = +p.perGreep || 1;
-    out.push({p, why, q, kh: f.kh + (+p.kh) * q, na: f.na + (+p.na) * q});
-  }
-  out.sort((a, b) => Math.abs(a.kh - 55) - Math.abs(b.kh - 55));
+  const f = BU.drankVoor(n), plan = BU.fles(s.row.fles);
+  /* Aanraders: past bij het plan en het doel, het dichtst bij het midden van het doel. Het schema zelf staat al bij Klaarzetten. */
+  const isPlan = (o) => f.k === plan.k && String(s.row.greep).toLowerCase().includes(o.p.product.toLowerCase());
+  const aan = BU.greepOpties(n, f).filter((o) => o.past && !o.p.eigen && !isPlan(o)).sort((a, b) => BU.doelScore(a) - BU.doelScore(b));
   const box = mk('div');
-  box.append(mk('p', null, 'Ronde ' + n + ' · fles: ' + f.naam + (f.k === 'W' ? ' (kies 2 grepen)' : '')));
-  if (!out.length) box.append(mk('p', 'bu-muted', 'Geen alternatieven die nu mogen.'));
-  for (const o of out) {
-    const row = mk('div', 'bu-alt');
-    const l = mk('span'); if (o.p.bak) l.append(chip(o.p.bak));
-    l.append(mk('span', null, (o.q > 1 ? o.q + ' × ' : '') + o.p.product));
-    if (o.why) l.append(mk('span', 'bu-muted', ' · ' + o.why));
-    const r = mk('span'); r.append(mk('b', khClass(o.kh), o.kh + ' g'), document.createTextNode(' · '), mk('span', naClass(o.na), o.na + ' mg'));
-    const gb = mk('button', 'bu-btn bu-geef', 'Geef dit', {type: 'button'});
-    gb.addEventListener('click', () => BU.geef((o.q > 1 ? o.q + ' × ' : '') + o.p.product, f.naam));
-    r.append(gb);
-    row.append(l, r); box.append(row);
-  }
-  if (f.k === 'CO') box.append(mk('p', 'bu-muted', 'Of: Carb Only + 2 capsules + een greep uit bak 2 of 3.'));
-  box.append(mk('p', 'bu-muted', 'Totalen zijn fles plus greep (KH g · Na mg), uit de ruiltabel.'));
+  box.append(mk('p', 'bu-muted', 'Ronde ' + n + ' · doel ' + BU.doelKort() + '. Eerst het drinken, dan wat erbij past.'));
+  box.append(mk('h3', 'bu-sect', '1. Drinken'), drankKiezer(n));
+  box.append(mk('h3', 'bu-sect', '2. Eten erbij'));
+  if (!aan.length) box.append(mk('p', 'bu-muted', 'Niets op de lijst past nu precies bij ' + f.naam + '. Kies een ander drankje of kies hieronder zelf.'));
+  const MAX = 4;
+  (BU.aanAlles ? aan : aan.slice(0, MAX)).forEach((o) => box.append(optieRij(o, n, 'geef')));
+  if (aan.length > MAX) box.append(knop(BU.aanAlles ? 'Toon minder' : 'Toon alle ' + aan.length + ' aanraders', 'ghost bu-block', () => { BU.aanAlles = !BU.aanAlles; dash.draw('alternatieven'); }));
+  box.append(allesLijst(n, 'geef', f));
   const zk = BU.andersKnop(); zk.textContent = 'Zoeken op smaak, vorm of warm/koud ›'; box.append(zk);
   el.replaceChildren(box);
 });
 
+dash.draw('doel-info', (el) => zetTekst(el, BU.doelLang()));
+/* Leest de vier doelvelden met id prefix + kh-min, kh-max, na-min, na-max. Geeft {doel} of {fout}. */
+BU.leesDoel = function (prefix) {
+  const v = (k) => { const i = document.getElementById(prefix + k); const t = i ? String(i.value).trim().replace(',', '.') : ''; return t === '' ? NaN : Number(t); };
+  const d = {khMin: v('kh-min'), khMax: v('kh-max'), naMin: v('na-min'), naMax: v('na-max')};
+  if (Object.values(d).some((x) => !isFinite(x) || x < 0)) return {fout: 'Vul alle vier de getallen in (0 of meer).'};
+  if (d.khMin > d.khMax || d.naMin > d.naMax) return {fout: 'Het eerste getal mag niet groter zijn dan het tweede.'};
+  if (d.khMax > 200 || d.naMax > 3000) return {fout: 'Dat is erg veel voor één ronde (max 200 g KH en 3000 mg natrium). Klopt het getal?'};
+  for (const k of Object.keys(d)) d[k] = Math.round(d[k]);
+  return {doel: d};
+};
+BU.zetDoelVelden = function (prefix, d, ookFocus) {
+  for (const [k, veld] of [['khMin', 'kh-min'], ['khMax', 'kh-max'], ['naMin', 'na-min'], ['naMax', 'na-max']]) {
+    const i = document.getElementById(prefix + veld); if (i && (ookFocus || document.activeElement !== i)) i.value = String(d[k]);
+  }
+};
+const isStd = (d) => Object.keys(DOEL_STD).every((k) => d[k] === DOEL_STD[k]);
+/* Slaat het doel op; het standaarddoel = de rij weg (dan geldt DOEL_STD, ook als dat ooit verandert) */
+BU.zetDoel = function (d) { return isStd(d) ? BU.del('data/crew/instellingen/doel') : BU.save('data/crew/instellingen/doel', d); };
+function doelMelding(ok, fout) {
+  $('#bu-doel-bad').forEach((p) => { p.hidden = !fout; zetTekst(p, fout || ''); });
+  $('#bu-doel-ok').forEach((p) => { p.hidden = !ok; });
+  clearTimeout(BU.doelT); if (ok) BU.doelT = setTimeout(() => $('#bu-doel-ok').forEach((p) => { p.hidden = true; }), 3000);
+}
+on('#bu-doel-save', 'click', async () => {
+  const r = BU.leesDoel('bu-doel-');
+  if (r.fout) { doelMelding(false, r.fout); return; }
+  doelMelding(await BU.zetDoel(r.doel), '');
+});
+on('#bu-doel-std', 'click', async () => {
+  BU.zetDoelVelden('bu-doel-', DOEL_STD, true);
+  doelMelding(await BU.zetDoel(Object.assign({}, DOEL_STD)), '');
+});
 dash.draw('lamp-info', (el) => {
   const n = BU.cur() + 1; const rs = BU.roundStart(n); const l = BU.loc(); const s = BU.sun(rs, l.lat, l.lon);
   el.textContent = isNaN(s.set) ? '' : (BU.lampNodig(n) ? 'nodig · ' : 'niet nodig · ') + 'ronde ' + n + ' start ' + hm(rs) + ' · zon op ' + hm(s.rise) + ', onder ' + hm(s.set);
@@ -431,60 +560,55 @@ dash.draw('loc-info', (el) => {
 
 /* ---------- Zoeker: trek in ---------- */
 BU.zoek = {smaak: '', vorm: '', temp: ''};
+dash.draw('zoek-drank', (el) => { el.replaceChildren(drankKiezer(Math.max(1, BU.cur() + 1))); });
 dash.draw('zoeker', (el) => {
   loadBinColors();
   const pr = dash.data('producten');
   if (pr.status !== 'ok') { el.textContent = pr.status === 'error' ? 'Producten konden niet laden.' : '—'; return; }
-  const n = Math.max(1, BU.cur() + 1); const Z = BU.zoek; const prev = BU.prevGreep(n);
-  const out = [];
+  const n = Math.max(1, BU.cur() + 1); const Z = BU.zoek; const f = BU.drankVoor(n);
+  const filt = (p) => (!Z.smaak || p.smaak === Z.smaak) && (!Z.vorm || p.vorm === Z.vorm) && (!Z.temp || p.temperatuur === Z.temp);
+  /* Eten bij de gekozen drank: alleen wat past, het dichtst bij het doel eerst */
+  const yes = BU.greepOpties(n, f).filter((o) => o.past && !o.p.eigen && filt(o.p)).sort((a, b) => BU.doelScore(a) - BU.doelScore(b));
+  /* Cafeïne apart: gel extra naast fles + greep, cola in plaats van de fles */
+  const caf = [];
   for (const p of pr.data) {
-    const cola = p.soort === 'fles' && +p.cafeine > 0;
-    if (p.soort !== 'greep' && p.soort !== 'cafeine' && !cola) continue;
-    if (Z.smaak && p.smaak !== Z.smaak) continue;
-    if (Z.vorm && p.vorm !== Z.vorm) continue;
-    if (Z.temp && p.temperatuur !== Z.temp) continue;
-    let [ok, why] = BU.mag(p, n);
-    if (ok && p.product === 'Noodles' && /noodle/i.test(prev)) { ok = false; why = 'vorige ronde ook noodles'; }
-    const q = +p.perGreep || 1; const gkh = (+p.kh) * q; const gna = (+p.na) * q;
-    if (+p.cafeine > 0) {
-      const isCola = /cola/i.test(p.product);
-      out.push({p, ok, warn: ok ? BU.cafOver(n, BU.roundStart(n).getTime(), +p.cafeine) : '', why: ok ? (isCola ? 'cola in de tent drinken, mee de ronde in: water + 2 capsules (alleen natrium) · ' : 'extra naast fles + greep · ') + p.cafeine + ' mg cafeïne · alleen na overleg' : why,
-        label: isCola ? 'Cola 500 ml in de tent + water met 2 capsules mee' : 'Extra: ' + p.product + ' (' + p.portie + ')', kh: gkh, na: gna + (isCola ? 500 : 0), extra: !isCola,
-        gg: isCola ? 'Cola 500 ml (in de tent)' : p.product + ' (extra)', gf: isCola ? 'Water + 2 capsules' : null});
-      continue;
-    }
-    const f = (String(p.bak) === '4' || gna > 300) ? {naam: 'Carb Only', kh: 30, na: 0} : {naam: 'Carb & Electrolyte', kh: 30, na: 500};
-    if (+p.cafeine > 0 && ok) why = 'alleen na overleg, telt mee bij de cafeïneteller';
-    out.push({p, ok, why, f, q, kh: f.kh + gkh, na: f.na + gna, gg: (q > 1 ? q + ' × ' : '') + p.product, gf: f.naam});
+    if (!(+p.cafeine > 0) || !filt(p)) continue;
+    const [ok, why] = BU.mag(p, n);
+    const isCola = /cola/i.test(p.product); const q = +p.perGreep || 1;
+    caf.push({p, ok, warn: ok ? BU.cafOver(n, BU.roundStart(n).getTime(), +p.cafeine) : '', why: ok ? (isCola ? 'cola in de tent drinken, mee de ronde in: water + 2 capsules (alleen natrium) · ' : 'extra naast fles + greep · ') + p.cafeine + ' mg cafeïne · alleen na overleg' : why,
+      label: isCola ? 'Cola 500 ml in de tent + water met 2 capsules mee' : 'Extra: ' + p.product + ' (' + p.portie + ')', kh: (+p.kh) * q, na: (+p.na) * q + (isCola ? 500 : 0), extra: !isCola,
+      gg: isCola ? 'Cola 500 ml (in de tent)' : p.product + ' (extra)', gf: isCola ? 'Water + 2 capsules' : null});
   }
-  const score = (o) => Math.abs(o.kh - 55) + Math.abs(o.na - 500) / 50;
-  out.sort((a, b) => score(a) - score(b));
-  const KH_HARD = 75, NA_HARD = 1000;
-  const yes = out.filter((o) => o.ok && (o.extra || (o.kh <= KH_HARD && o.na <= NA_HARD))), no = [];
   const box = mk('div');
-  box.append(mk('p', null, 'Ronde ' + n + ' · start ' + hm(BU.roundStart(n)) + ' · ' + (BU.isDay(n) ? 'overdag' : "'s nachts")));
+  box.append(mk('p', null, 'Ronde ' + n + ' · start ' + hm(BU.roundStart(n)) + ' · ' + (BU.isDay(n) ? 'overdag' : "'s nachts") + ' · met ' + f.naam));
   const row = (o) => {
     const r = mk('div', 'bu-combo' + (o.warn ? ' warn' : ''));
     const l = mk('div');
     const w = mk('div', 'c-what');
     if (o.label) w.append(chip(o.p.bak), mk('span', null, o.label));
+    else if (o.p.niets) w.append(mk('span', null, 'Alleen ' + o.f.naam + ', niets erbij'));
     else { w.append(document.createTextNode(o.f.naam + ' + ')); if (o.p.bak) w.append(chip(o.p.bak)); w.append(mk('span', null, (o.q > 1 ? o.q + ' × ' : '') + o.p.product)); }
     l.append(w);
-    if (!o.ok) l.append(mk('div', 'bu-ba', 'Mag nu niet: ' + o.why));
+    const ok = o.label ? o.ok : true;
+    if (!ok) l.append(mk('div', 'bu-ba', 'Mag nu niet: ' + o.why));
     if (o.warn) l.append(mk('div', 'bu-cafwarn', o.warn));
-    const sub = [o.label ? '' : o.p.portie, o.ok ? o.why : '', o.label ? '' : o.p.opmerking].filter(Boolean).join(' · ');
+    const why = o.label ? o.why : o.info;
+    const sub = [o.label || o.p.niets ? '' : o.p.portie, ok ? why : '', o.label || o.p.niets ? '' : o.p.opmerking].filter(Boolean).join(' · ');
     if (sub) l.append(mk('div', 'bu-muted', sub));
     const rn = mk('div', 'c-num');
-    if (o.extra) rn.append(mk('b', o.ok ? null : 'bu-muted', '+' + o.kh + ' g KH'));
-    else { rn.append(mk('b', o.ok ? khClass(o.kh) : 'bu-muted', o.kh + ' g KH')); rn.append(mk('div', o.ok ? naClass(o.na) : 'bu-muted', o.na + ' mg Na')); }
-    if (o.ok) {
+    if (o.extra) rn.append(mk('b', ok ? null : 'bu-muted', '+' + o.kh + ' g KH'));
+    else {
+      rn.append(mk('b', ok && o.kh != null ? khClass(o.kh) : 'bu-muted', o.kh == null ? '? g KH' : getal(o.kh) + ' g KH'));
+      rn.append(mk('div', ok && o.na != null ? naClass(o.na) : 'bu-muted', o.na == null ? '? mg Na' : o.na + ' mg Na'));
+    }
+    if (ok) {
       const gb = mk('button', 'bu-btn ' + (o.warn ? 'warn' : 'pri') + ' bu-geef', 'Kies voor ronde ' + n, {type: 'button'});
       gb.addEventListener('click', () => BU.kies(n, o));
       rn.append(gb);
     }
     r.append(l, rn); return r;
   };
-  if (!yes.length) box.append(mk('p', 'bu-muted', 'Niets dat deze ronde mag met deze keuze. Probeer een andere smaak, vorm of temperatuur.'));
+  if (!yes.length) box.append(mk('p', 'bu-muted', 'Niets dat deze ronde past bij ' + f.naam + (Z.smaak || Z.vorm || Z.temp ? ' met deze keuze' : '') + '. Kies een ander drankje of een andere smaak, vorm of temperatuur.'));
   const MAX = 4, toon = BU.zoekAlles ? yes : yes.slice(0, MAX);
   toon.forEach((o) => box.append(row(o)));
   if (yes.length > MAX) {
@@ -492,12 +616,14 @@ dash.draw('zoeker', (el) => {
     mb.addEventListener('click', () => { BU.zoekAlles = !BU.zoekAlles; dash.draw('zoeker'); });
     box.append(mb);
   }
-  if (no.length) {
-    box.append(mk('h3', 'bu-zk-noh', 'Past bij de keuze, maar mag nu niet'));
-    no.forEach((o) => box.append(row(o)));
+  /* Alles mag: de hele lijst, met de reden als iets afwijkt van het plan */
+  box.append(allesLijst(n, 'kies', f));
+  if (caf.length) {
+    box.append(mk('h3', 'bu-sect', 'Cafeïne (alleen na overleg)'));
+    caf.forEach((o) => box.append(row(o)));
   }
   const uit = mk('details', 'bu-more'); uit.append(mk('summary', null, 'Hoe wordt dit gekozen?'));
-  uit.append(mk('p', 'bu-muted', 'Fles: Carb & Electrolyte bij een greep met weinig zout, Carb Only bij een zoute greep (bak 4 of meer dan 300 mg natrium). Totalen zijn fles plus greep; groen = binnen 50-60 g KH en 400-700 mg natrium. Alleen wat deze ronde mag staat erin: niet toegestaan door ronde, dag/nacht of meer dan 75 g KH of 1000 mg natrium wordt niet getoond.'));
+  uit.append(mk('p', 'bu-muted', 'Bovenaan kies je het drinken; het schema van deze ronde staat voorgekozen. De lijst toont eten dat daarbij past, met koolhydraten en natrium van fles en greep samen. Groen = binnen het doel van deze wedstrijd (' + BU.doelLang() + '; aan te passen onder Meer › Start). Er staat alleen wat deze ronde mag (ronde, dag/nacht) en wat niet ver van het doel zit. Bij water telt de greep dubbel: 2 grepen, zoals in het plan. Onder "Zelf kiezen uit alle producten" staat alles; wat afwijkt is oranje, met de reden, en mag je toch kiezen.'));
   box.append(uit);
   el.replaceChildren(box);
 });
@@ -769,7 +895,7 @@ function vwOver(ms) {
 }
 const metSpaties = (nodes) => nodes.flatMap((x, i) => (i ? [document.createTextNode(' '), x] : [x]));
 function tekenVerwacht(el) {
-  const st = BU.verwachtFase(BU.cur(), BU.now());
+  const st = BU.gestopt() ? {fase: 'geen'} : BU.verwachtFase(BU.cur(), BU.now());
   let key = st.fase, parts = null;
   if (st.fase === 'onbekend') parts = [mk('span', 'bu-vw-l', 'Verwacht binnen:'), mk('span', 'bu-muted', 'nog geen rondetijden')];
   else if (st.v) {
@@ -790,7 +916,7 @@ dash.draw('verwacht', {
 dash.draw('verwacht-alert', {
   mount(el) {
     const tick = () => {
-      const now = BU.now(); const st = BU.verwachtFase(BU.cur(), now);
+      const now = BU.now(); const st = BU.gestopt() ? {fase: 'geen'} : BU.verwachtFase(BU.cur(), now);
       let cls = '', txt = '';
       if (st.fase === 'vooralarm') { cls = 'vp'; txt = 'Loper over ~' + Math.max(1, Math.ceil(st.over / MIN)) + ' min verwacht — klaarzetten'; }
       else if (st.fase === 'verwacht') { cls = 'vp'; txt = 'Loper wordt nu verwacht (' + hm(st.v.t) + ') — klaarzetten'; }
@@ -819,6 +945,7 @@ BU.binnenOm = function (n) {
 BU.isBinnen = (n) => !!BU.binnenOm(n);
 BU.nuFase = function (now) {
   if (now == null) now = BU.now();
+  if (BU.gestopt()) return 'einde';
   const n = BU.cur(now); if (n < 1) return 'voor';
   if (BU.roundStart(n + 1).getTime() - now <= 3 * MIN) return 'laatste';
   return BU.isBinnen(n) ? 'binnen' : 'onderweg';
@@ -844,11 +971,15 @@ function tekenHero(el) {
   const root = document.getElementById('bu');
   if (root) {
     zetData(root, 'nufase', fase);
-    zetData(root, 'vfase', n >= 1 ? BU.verwachtFase(n, now).fase : 'geen');
-    zetData(root, 'aftel', rem <= 3 * MIN ? '3' : rem <= 5 * MIN ? '5' : '');
+    zetData(root, 'vfase', n >= 1 && fase !== 'einde' ? BU.verwachtFase(n, now).fase : 'geen');
+    zetData(root, 'aftel', fase === 'einde' ? '' : rem <= 3 * MIN ? '3' : rem <= 5 * MIN ? '5' : '');
   }
   let lbl, big, sub = '', subCls = '';
-  if (fase === 'voor') { lbl = 'Start ronde 1 over'; big = BU.aftelTekst(rem); }
+  if (fase === 'einde') {
+    const g = BU.rondesGelopen();
+    lbl = 'Wedstrijd beëindigd'; big = g + (g === 1 ? ' ronde' : ' rondes');
+    sub = 'Gestopt om ' + hm(BU.einde().tijd) + ' in ronde ' + n + '. Klok en alarmen staan uit; de rondelog blijft bewaard.';
+  } else if (fase === 'voor') { lbl = 'Start ronde 1 over'; big = BU.aftelTekst(rem); }
   else if (fase === 'onderweg') {
     const weg = mmss(now - BU.roundStart(n).getTime());
     lbl = 'Ronde ' + n + ' · onderweg'; big = weg;
@@ -923,70 +1054,130 @@ dash.draw('klaar', (el) => {
     const nm = mk('div', 'bu-knums');
     const a = mk('span'); a.append(mk('b', khClass(+kh), String(kh), at(src, 'kh')), document.createTextNode(' g KH'));
     const b = mk('span'); b.append(mk('b', naClass(+na), String(na), at(src, 'na')), document.createTextNode(' mg Na'));
-    nm.append(a, b); box.append(nm);
+    nm.append(a, b, mk('span', 'bu-kdoel', 'doel ' + BU.doelKort())); box.append(nm);
   }
   const notes = [k ? '' : r.opmerking, s.m !== n ? 'patroon van ronde ' + s.m : '', n <= 10 ? 'tot het ontbijt (ronde 11) alleen vloeibaar, gels en knijpfruit' : ''].filter(Boolean).join(' · ');
   if (notes) box.append(mk('p', 'bu-knote', notes.charAt(0).toUpperCase() + notes.slice(1)));
   if (r.kies && !k) box.append(kLine('waarsch', 'Ontbijt naar keuze: vraag wat de loper wil en kies', 'warn', () => BU.naarZoeken()));
+  if (k && k.afwijking) box.append(kLine('waarsch', 'Wijkt af van het plan: ' + k.afwijking, 'warn'));
   /* In de pauze staat de lamp al op de afvinklijst */
   if (BU.lampNodig(n) && !geefNu) box.append(kLine('lamp', 'Lamp mee: hoofdlamp en heuplamp', 'lamp'));
   if (k && +k.cafeine > 0) {
     const cw = BU.cafOver(n, Math.max(BU.now(), BU.roundStart(n).getTime()), +k.cafeine);
     box.append(kLine('koffie', cw || k.cafeine + ' mg cafeïne: tel het mee bij Cafeïne', cw ? 'bad' : 'warn', () => BU.naarZoeken('cafeine')));
   }
-  if (geefNu && !(r.kies && !k)) box.append(k ? BU.geefKnoppen(k.greep, k.fles || r.fles, +k.cafeine || 0) : BU.geefKnoppen(r.greep === 'Niets' ? '' : r.greep, r.fles, 0));
+  if (geefNu && !(r.kies && !k)) box.append(k ? BU.geefKnoppen(k.greep === 'Niets' ? '' : k.greep, k.fles || r.fles, +k.cafeine || 0) : BU.geefKnoppen(r.greep === 'Niets' ? '' : r.greep, r.fles, 0));
   /* Andere keuze: onder "Iets anders geven" (alternatieven en de zoeker) */
   if (k) { const back = mk('button', 'bu-linkbtn bu-terug', '↩ Terug naar het schema', {type: 'button'}); back.addEventListener('click', () => BU.del('data/crew/keuze/r' + pad(n, 3))); box.append(back); }
   el.replaceChildren(h, box);
 });
 
-/* ---------- Nu: snel loggen, voor de pauze na ronde n (zelfde velden als het formulier) ---------- */
+/* ---------- Nu: snel loggen, voor de pauze na ronde n (alle velden van het formulier, met dezelfde waarden) ----------
+   Per vraag: k = veld, l = label, o = [waarde, icoon, tekst, kleur]. Icoon: naam uit IC, '#kleur' = kleurrondje,
+   ander teken = dat teken, leeg = de waarde zelf. Kleur: ok/warn/bad, nt = neutraal.
+   half = twee naast elkaar; breed = label boven, knoppen eronder; als(n) = alleen tonen als dat klopt.
+   Wat de app zelf invult (rondetijd, welke greep en fles, cafeïne) staat alleen in het formulier (Rondes). */
+const NEE_JA = (jaIcoon, jaKleur) => [['nee', 'check', 'nee', 'ok'], ['ja', jaIcoon, 'ja', jaKleur]];
+const KEER = (k) => [['0', '', 'keer', 'nt'], ['1', '', 'keer', 'nt'], ['2', '', 'keer', 'nt'], ['3+', '', 'keer', k]];
+const gedaan = (n, k) => { const v = snelWaarde(n, k); return !!v && v !== '0'; };
 const SNEL = [
+  {h: 'Hoe gaat het'},
   {k: 'maag', l: 'Maag', o: [['1', 'maag1', 'slecht', 'bad'], ['2', 'maag2', 'matig', 'warn'], ['3', 'maag3', 'goed', 'ok']]},
   {k: 'energie', l: 'Energie', o: [['1', 'energie1', 'leeg', 'bad'], ['2', 'energie2', 'matig', 'warn'], ['3', 'energie3', 'goed', 'ok']]},
   {k: 'slaperig', l: 'Slaperig', o: [['1', 'slaperig1', 'wakker', 'ok'], ['2', 'slaperig2', 'beetje', 'warn'], ['3', 'slaperig3', 'erg', 'bad']]},
+  {k: 'misselijk', l: 'Misselijk', o: [['nee', 'misselijk1', 'nee', 'ok'], ['beetje', 'misselijk2', 'beetje', 'warn'], ['erg', 'misselijk3', 'erg', 'bad']]},
+  {k: 'kramp', l: 'Kramp', o: NEE_JA('kramp', 'bad')},
+  {k: 'dorst', l: 'Dorst', o: NEE_JA('dorst', 'warn')},
+  {k: 'temp', l: 'Warm of koud', o: [['koud', 'koud', 'koud', 'warn'], ['goed', 'temp', 'goed', 'ok'], ['warm', 'warm', 'warm', 'warn']]},
+  {k: 'helder', l: 'Helder?', o: [['ja', 'check', 'ja', 'ok'], ['nee', 'vraag', 'nee', 'bad']]},
+  {h: 'Fles en greep'},
   {k: 'fles', l: 'Fles op?', o: [['✓', '', 'op', 'ok'], ['½', '', 'half', 'warn'], ['✗', '', 'niet', 'bad']], half: true},
-  {k: 'greep', l: 'Greep op?', o: [['✓', '', 'op', 'ok'], ['½', '', 'half', 'warn'], ['✗', '', 'niet', 'bad']], half: true}
+  {k: 'greep', l: 'Greep op?', o: [['✓', '', 'op', 'ok'], ['½', '', 'half', 'warn'], ['✗', '', 'niet', 'bad']], half: true},
+  {h: 'Toilet'},
+  {k: 'plas', l: 'Geplast', o: KEER('warn')},
+  {k: 'plasKleur', l: 'Plaskleur', breed: true, als: (n) => gedaan(n, 'plas') || !!snelWaarde(n, 'plasKleur'),
+    o: [['helder', '#eef4f7', 'helder', 'nt'], ['lichtgeel', '#f5ec9a', 'lichtgeel', 'ok'], ['geel', '#efd246', 'geel', 'ok'],
+      ['donkergeel', '#d29a1c', 'donker', 'warn'], ['oranje/bruin', '#9a4f1f', 'bruin', 'bad'], ['onbekend', '?', 'weet niet', 'nt']]},
+  {k: 'poep', l: 'Gepoept', o: KEER('bad')},
+  {k: 'poepSoort', l: 'Soort poep', breed: true, als: (n) => gedaan(n, 'poep') || !!snelWaarde(n, 'poepSoort'),
+    o: [['hard (keutels)', 'poepHard', 'hard', 'warn'], ['normaal', 'poepNormaal', 'normaal', 'ok'], ['zacht/brij', 'poepZacht', 'zacht', 'warn'],
+      ['waterdun', 'poepWater', 'waterdun', 'bad'], ['met bloed', 'poepBloed', 'bloed', 'bad'], ['zwart/teerachtig', '#151515', 'zwart', 'bad'], ['onbekend', '?', 'weet niet', 'nt']]}
 ];
+/* Waarde van veld k voor ronde n: uit het formulier als dat op ronde n staat, anders uit de log */
 function snelWaarde(n, k) {
-  if (form && parseInt(form.elements.ronde.value, 10) === n) { const i = form.querySelector('input[name="' + k + '"]:checked'); return i ? i.value : ''; }
+  if (form && parseInt(form.elements.ronde.value, 10) === n) {
+    const e = form.querySelector('select[name="' + k + '"],input[type="text"][name="' + k + '"],textarea[name="' + k + '"]');
+    if (e) return e.value;
+    const i = form.querySelector('input[name="' + k + '"]:checked'); return i ? i.value : '';
+  }
   const r = BU.logRow(n); return r && r[k] != null ? String(r[k]) : '';
+}
+function snelKnopIcoon(icon, val) {
+  const i = mk('span', 'bu-sb-i');
+  if (icon && icon[0] === '#') { const k = mk('span', 'bu-sb-kl'); k.style.setProperty('--kl', icon); i.append(k); }
+  else if (icon && IC[icon]) i.append(ico(icon));
+  else i.textContent = icon || val;
+  return i;
 }
 dash.draw('snel', (el) => {
   const n = BU.cur();
   $('#bu-snel-r').forEach((s) => zetTekst(s, n >= 1 ? 'ronde ' + n : ''));
+  /* Tekstvakjes (vaste elementen buiten dit blok): bijwerken, behalve het vakje waarin iemand typt */
+  $('[data-snel]').forEach((i) => { i.disabled = n < 1; if (document.activeElement !== i) i.value = n >= 1 ? snelWaarde(n, i.dataset.snel) : ''; });
   if (n < 1) { el.replaceChildren(); return; }
   const groep = (q) => {
-    const row = mk('div', q.half ? 'bu-snel-g' : 'bu-snel-r', null, {role: 'group', 'aria-label': q.l});
+    const row = mk('div', q.half ? 'bu-snel-g' : q.breed ? 'bu-snel-w' : 'bu-snel-r', null, {role: 'group', 'aria-label': q.l});
+    if (!q.half && !q.breed) row.style.setProperty('--n', q.o.length);
     row.append(mk('span', 'bu-snel-l', q.l));
     const v = snelWaarde(n, q.k);
     for (const [val, icon, txt, cls] of q.o) {
-      const b = mk('button', 'bu-sb ' + cls, null, {type: 'button', 'aria-pressed': String(v === val), 'aria-label': q.l.replace('?', '') + ': ' + txt});
-      const i = mk('span', 'bu-sb-i'); if (icon) i.append(ico(icon)); else i.textContent = val;
-      b.append(i, mk('span', 'bu-sb-t', txt));
+      const b = mk('button', 'bu-sb ' + cls, null, {type: 'button', 'aria-pressed': String(v === val), 'aria-label': q.l.replace('?', '') + ': ' + (txt === 'keer' ? val + ' keer' : txt)});
+      b.append(snelKnopIcoon(icon, val), mk('span', 'bu-sb-t', txt));
       b.addEventListener('click', () => BU.snel(q.k, val));
       row.append(b);
     }
     return row;
   };
-  const half = mk('div', 'bu-snel-2'); SNEL.filter((q) => q.half).forEach((q) => half.append(groep(q)));
-  el.replaceChildren(...SNEL.filter((q) => !q.half).map(groep), half);
+  const uit = []; let half = null;
+  for (const q of SNEL) {
+    if (q.h) { half = null; uit.push(mk('h3', 'bu-snel-h', q.h)); continue; }
+    if (q.als && !q.als(n)) continue;
+    if (q.half) { if (!half) { half = mk('div', 'bu-snel-2'); uit.push(half); } half.append(groep(q)); continue; }
+    half = null; uit.push(groep(q));
+  }
+  el.replaceChildren(...uit);
 });
+function snelOpgeslagen(ok) {
+  if (!ok) return;
+  $('.bu-snel-ok').forEach((p) => { p.hidden = false; });
+  clearTimeout(BU.snelT); BU.snelT = setTimeout(() => $('.bu-snel-ok').forEach((p) => { p.hidden = true; }), 2000);
+}
 /* Eén tik = meteen opslaan; dezelfde knop nog eens = weer leeg */
 BU.snel = function (k, v) {
   const n = BU.cur(); if (n < 1 || !form) return;
   if (parseInt(form.elements.ronde.value, 10) !== n) BU.loadRound(n);
-  const ins = form.querySelectorAll('input[name="' + k + '"]');
-  const was = [...ins].find((i) => i.checked); const leeg = !!(was && was.value === v);
-  ins.forEach((i) => { i.checked = !leeg && i.value === v; });
+  const sel = form.querySelector('select[name="' + k + '"]');
+  if (sel) sel.value = sel.value === v ? '' : v;
+  else {
+    const ins = form.querySelectorAll('input[name="' + k + '"]');
+    const was = [...ins].find((i) => i.checked); const leeg = !!(was && was.value === v);
+    ins.forEach((i) => { i.checked = !leeg && i.value === v; });
+  }
   dash.draw('snel');
   clearTimeout(saveT); saveT = null;
-  autoSave().then((ok) => {
-    if (!ok) return;
-    $('.bu-snel-ok').forEach((p) => { p.hidden = false; });
-    clearTimeout(BU.snelT); BU.snelT = setTimeout(() => $('.bu-snel-ok').forEach((p) => { p.hidden = true; }), 2000);
-  });
+  autoSave().then(snelOpgeslagen);
 };
+/* Tekst (pijn, voeten, opmerking): opslaan 1 s na het laatste teken, of meteen bij verlaten van het vakje */
+BU.snelTekst = function (k, v, direct) {
+  const n = BU.cur(); if (n < 1 || !form) return;
+  if (parseInt(form.elements.ronde.value, 10) !== n) BU.loadRound(n);
+  const e = form.elements[k]; if (!e || e.value === v && !saveT) return;
+  e.value = v;
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { saveT = null; autoSave().then(snelOpgeslagen); }, direct ? 0 : 1000);
+};
+on('[data-snel]', 'input', (e) => BU.snelTekst(e.currentTarget.dataset.snel, e.currentTarget.value));
+on('[data-snel]', 'change', (e) => BU.snelTekst(e.currentTarget.dataset.snel, e.currentTarget.value, true));
 
 /* ---------- Nu: bijsturen (hooguit 3 signalen, ernstigste eerst; tik = tips) ---------- */
 BU.sigOpen = new Set();
@@ -1027,8 +1218,8 @@ function tekenLoper(el) {
   const fles = k && k.fles ? k.fles : s.row ? s.row.fles : '';
   const greep = k ? k.greep : s.row && s.row.greep !== 'Niets' ? s.row.greep : '';
   let w = '', wc = '';
-  if (rem <= 3 * MIN) { w = 'Naar het startvak'; wc = 'bad'; }
-  else if (rem <= 5 * MIN) w = 'Nog 5 minuten: opstaan en klaarmaken';
+  const sf = BU.startFase(rem);
+  if (sf) { w = sf.loper; if (sf.min <= 3) wc = 'bad'; }
   else { const sg = BU.signalen().find((x) => LOPER_TIP[x[3].key]); if (sg) w = LOPER_TIP[sg[3].key]; }
   const t = BU.aftelTekst(rem), lamp = BU.lampNodig(nx);
   const key = [n, t, fles, greep, lamp, w].join('|');
@@ -1173,8 +1364,12 @@ dash.draw('bakken', (el) => {
     const h = mk('summary'); const hs = mk('span', 'bu-bin-s');
     hs.append(mk('b', null, r.naam, {'data-source': 'bakken', 'data-field': 'naam', 'data-where': w}), mk('small', null, kort));
     h.append(chip(r.bak), hs);
+    if (BU.voorraadAan()) { const tot = BU.voorraad(r.bak).reduce((s2, x) => s2 + (+x.aantal || 0), 0); h.append(mk('span', 'bu-bin-n' + (tot ? '' : ' leeg'), tot ? String(tot) : 'leeg', {'aria-label': tot + ' stuks op voorraad'})); }
+    const vr = mk('div', 'bu-vr'); const vh = mk('div', 'bu-vr-h');
+    vh.append(mk('h3', 'bu-sect', 'Voorraad'), knop('Scan in deze bak', 'sm', () => BU.scanOpen(String(r.bak))));
+    vr.append(vh, ...BU.vrLijst(r.bak));
     const dl = mk('dl');
-    for (const [lab, k] of [['Inhoud', 'inhoud'], ['1 greep', 'greep'], ['Wanneer', 'wanneer']]) {
+    for (const [lab, k] of [['Hoort erin', 'inhoud'], ['1 greep', 'greep'], ['Wanneer', 'wanneer']]) {
       const v = r[k] == null ? '' : String(r[k]); if (!v.trim()) continue;
       const dd = mk('dd', null, null, {'data-source': 'bakken', 'data-field': k, 'data-where': w});
       if (v.includes('\n')) {
@@ -1187,7 +1382,7 @@ dash.draw('bakken', (el) => {
       } else dd.textContent = v;
       dl.append(mk('dt', null, lab), dd);
     }
-    c.append(h, dl); return c;
+    c.append(h, vr, dl); return c;
   }));
 });
 dash.draw('ruiltabel', (el) => {
@@ -1302,6 +1497,7 @@ BU.closeOv = function (id) {
   const el = document.getElementById(id);
   if (el && !el.hidden) {
     if (id === 'bu-logsheet') logDicht();
+    if (id === 'bu-scan' && BU.scanStop) BU.scanStop();
     el.hidden = true;
     const t = el.buTerug; el.buTerug = null;
     if (t && t.focus && document.contains(t) && !t.closest('[hidden]')) { try { t.focus({preventScroll: true}); } catch (e) {} }
@@ -1334,6 +1530,160 @@ on('#bu-start-save', 'click', async () => {
   const ok = await BU.save('data/crew/instellingen/start', {start: i.value});
   $('#bu-start-ok').forEach((p) => { p.hidden = !ok; });
   clearTimeout(BU.startT); BU.startT = setTimeout(() => $('#bu-start-ok').forEach((p) => { p.hidden = true; }), 3000);
+});
+/* Wedstrijd beëindigen en toch doorgaan (zie BU.einde). Wist niets: de rondelog blijft staan. */
+BU.beeindig = async function () {
+  const n = BU.cur(); if (n < 1 || BU.einde()) return false;
+  const id = BU.eindeId();
+  const row = {tijd: new Date(Math.floor(BU.now() / 1000) * 1000).toISOString(), ronde: n};
+  BU.eindeLokaal[id] = row;
+  if (BU.ovStack.includes('bu-loper')) BU.closeOv('bu-loper');
+  BU.lastRound = BU.cur();
+  redrawAll(); dash.draw('nu-hero');
+  return BU.save('data/crew/instellingen/' + id, row);
+};
+BU.hervat = async function () {
+  if (!BU.einde()) return false;
+  const id = BU.eindeId();
+  BU.eindeLokaal[id] = null;
+  /* Geen klaarzet-pop-up voor de rondes die intussen begonnen zijn */
+  BU.lastRound = BU.cur(); BU.formLoaded = false;
+  redrawAll(); dash.draw('nu-hero');
+  return BU.del('data/crew/instellingen/' + id);
+};
+dash.draw('einde-st', (el) => {
+  const e = BU.einde(), n = BU.cur();
+  let txt;
+  if (e) { const g = BU.rondesGelopen(); txt = 'Beëindigd om ' + hm(e.tijd) + ' in ronde ' + n + ' · ' + g + (g === 1 ? ' ronde' : ' rondes') + ' gelopen. Klok en alarmen staan uit. Per ongeluk beëindigd? Tik op Toch doorgaan. Volgende keer lopen? Tik op Nieuwe wedstrijd.'; }
+  else if (n < 1) txt = 'De wedstrijd is nog niet begonnen. Staat er nog data van een vorige keer? Begin met Nieuwe wedstrijd.';
+  else txt = 'Stopt de loper, of is de simulatie klaar? Dan stoppen de klok en de alarmen. De rondelog blijft bewaard: je kunt daarna nog aanvullen en exporteren.';
+  if (BU.sim) txt += ' Nieuwe wedstrijd kan niet in de testmodus.';
+  zetTekst(el, txt);
+  $('#bu-einde').forEach((b) => { b.hidden = !!e; b.disabled = n < 1; });
+  $('#bu-hervat').forEach((b) => { b.hidden = !e; });
+  if (e || n < 1) $('#bu-einde-ok,#bu-einde-msg').forEach((b) => { b.hidden = true; });
+  /* Nieuwe wedstrijd: niet in de testmodus; knop weg zolang het paneel open is */
+  const paneel = $('#bu-nieuw-p')[0];
+  if (BU.sim && paneel) paneel.hidden = true;
+  $('#bu-nieuw,#bu-nieuw-nu').forEach((b) => { b.hidden = !!BU.sim || (b.id === 'bu-nieuw' && !!paneel && !paneel.hidden); });
+});
+on('#bu-einde', 'click', () => {
+  if (BU.cur() < 1) return;
+  $('#bu-einde-ok,#bu-einde-msg').forEach((b) => { b.hidden = false; });
+  clearTimeout(BU.eindeT); BU.eindeT = setTimeout(() => $('#bu-einde-ok,#bu-einde-msg').forEach((b) => { b.hidden = true; }), 10000);
+});
+on('#bu-einde-ok', 'click', async () => {
+  clearTimeout(BU.eindeT);
+  $('#bu-einde-ok,#bu-einde-msg').forEach((b) => { b.hidden = true; });
+  await BU.beeindig();
+  dash.draw('einde-st');
+});
+on('#bu-hervat', 'click', async () => { await BU.hervat(); dash.draw('einde-st'); });
+
+/* ---------- Nieuwe wedstrijd ----------
+   Wist alles wat per ronde van de vorige wedstrijd is bewaard (rondelog, binnentijden en pauzevinkjes, gekozen
+   fles/greep, cafeïne, einde) en zet een nieuwe starttijd. Producten, voorraad, barcodes, locatie en
+   alarminstellingen blijven. Niet in de testmodus (dan zou ook echte data weg gaan).
+   BU.nieuwSnap: alles wat gewist is, 60 s lang terug te zetten met BU.nieuwUndo(). */
+const PER_WEDSTRIJD = [['log', 'data/crew/log'], ['protocol', 'data/crew/protocol'], ['keuzes', 'data/crew/keuze'], ['cafeine', 'data/crew/cafeine']];
+const NIEUW_UNDO = 60000;
+BU.nieuwSnap = null;
+/* Alles in één keer omzetten (geen klaarzet-pop-up of alarm door een tussenstand) */
+function zetWedstrijdStaat(localStart, eindeLokaal) {
+  BU.localStart = localStart; BU.eindeLokaal = eindeLokaal;
+  BU.lastRound = BU.cur(); BU.alerted = {}; BU.offset = 0; BU.formLoaded = false;
+  BU.protoLocal = null; BU.binnenSnap = null; BU.undoMsg = null; BU.drank = null;
+}
+BU.nieuweWedstrijd = async function (start, doel) {
+  if (BU.sim || !(start instanceof Date) || isNaN(start)) return false;
+  /* Eerst vensters dicht zonder iets op te slaan (een openstaande wijziging hoort bij de oude wedstrijd) */
+  clearTimeout(saveT); saveT = null;
+  BU.ovStack.slice().forEach((id) => BU.closeOv(id));
+  const ins = dash.data('instellingen'); const insRows = ins.status === 'ok' ? ins.data : [];
+  const oudStart = insRows.find((x) => x.id === 'start');
+  const snap = {rows: [], start: schoon(oudStart), doel: schoon(insRows.find((x) => x.id === 'doel')), localStart: BU.localStart, tot: Date.now() + NIEUW_UNDO};
+  zetWedstrijdStaat(start, {einde: null, 'einde-test': null});
+  let ok = true;
+  for (const [id, path] of PER_WEDSTRIJD) {
+    const d = dash.data(id); if (d.status !== 'ok') { ok = false; continue; }
+    for (const r of d.data) { snap.rows.push([path + '/' + r.id, schoon(r)]); if (!(await BU.del(path + '/' + r.id))) ok = false; }
+  }
+  for (const r of insRows.filter((x) => x.id === 'einde' || x.id === 'einde-test')) {
+    snap.rows.push(['data/crew/instellingen/' + r.id, schoon(r)]);
+    if (!(await BU.del('data/crew/instellingen/' + r.id))) ok = false;
+  }
+  if (!(await BU.save('data/crew/instellingen/start', {start: toLocalInput(start)}))) ok = false;
+  if (doel && !(await BU.zetDoel(doel))) ok = false;
+  zetWedstrijdStaat(start, {});
+  BU.nieuwSnap = snap;
+  redrawAll(); dash.draw('binnen-undo'); dash.draw('nu-hero');
+  return ok;
+};
+BU.nieuwUndo = async function () {
+  const s = BU.nieuwSnap; if (!s || Date.now() > s.tot) return false;
+  BU.nieuwSnap = null;
+  clearTimeout(saveT); saveT = null;
+  BU.ovStack.slice().forEach((id) => BU.closeOv(id));
+  /* Terugzetten terwijl de nieuwe start (en geen einde) nog lokaal geldt; pas daarna in één keer terug naar de oude stand */
+  BU.eindeLokaal = {einde: null, 'einde-test': null};
+  let ok = await BU.restore('data/crew/instellingen/start', s.start);
+  if (!(await BU.restore('data/crew/instellingen/doel', s.doel))) ok = false;
+  for (const [path, row] of s.rows) if (!(await BU.restore(path, row))) ok = false;
+  zetWedstrijdStaat(s.localStart, {});
+  redrawAll(); dash.draw('binnen-undo'); dash.draw('nu-hero');
+  return ok;
+};
+/* Paneel: wat er gewist wordt, eerst exporteren, nieuwe starttijd */
+BU.nieuwOpen = function () {
+  if (BU.sim) return;
+  const tel = (id, f) => { const d = dash.data(id); return d.status === 'ok' ? d.data.filter(f || (() => true)).length : 0; };
+  const log = tel('log', (r) => +r.ronde >= 1), bin = tel('protocol', (r) => !!r.binnen), keu = tel('keuzes'), caf = tel('cafeine');
+  const wat = [log ? 'de rondelog (' + log + (log === 1 ? ' ronde)' : ' rondes)') : '', bin ? bin + (bin === 1 ? ' binnentijd' : ' binnentijden') + ' en de afgevinkte pauzes' : '',
+    keu ? keu + ' gekozen ' + (keu === 1 ? 'fles of greep' : 'flessen en grepen') : '', caf ? caf + ' keer cafeïne' : ''].filter(Boolean);
+  const lijst = wat.length > 1 ? wat.slice(0, -1).join(', ') + ' en ' + wat[wat.length - 1] : wat[0];
+  $('#bu-nieuw-wat').forEach((p) => zetTekst(p, (wat.length ? 'Dit wordt gewist: ' + lijst + '.' : 'Er staat nog niets van een vorige wedstrijd.') +
+    ' Blijft staan: producten, voorraad in de bakken, locatie en alarminstellingen.'));
+  $('#bu-nieuw-csv').forEach((b) => { b.hidden = !log; });
+  /* Voorstel: de huidige start als die nog moet komen, anders het volgende hele uur */
+  const st = BU.start(); let d = st;
+  if (st.getTime() <= BU.now()) { d = new Date(BU.now()); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); }
+  $('#bu-nieuw-start').forEach((i) => { i.value = toLocalInput(d); });
+  BU.zetDoelVelden('bu-nd-', BU.doel(), true);
+  $('#bu-nieuw-bad,#bu-nieuw-done').forEach((p) => { p.hidden = true; });
+  $('#bu-nieuw-p').forEach((p) => { p.hidden = false; });
+  $('#bu-nieuw').forEach((b) => { b.hidden = true; });
+};
+function nieuwDicht() { $('#bu-nieuw-p').forEach((p) => { p.hidden = true; }); $('#bu-nieuw').forEach((b) => { b.hidden = !!BU.sim; }); }
+on('#bu-nieuw', 'click', () => BU.nieuwOpen());
+on('#bu-nieuw-nu', 'click', () => BU.nieuwOpen());
+on('#bu-nieuw-annuleer', 'click', nieuwDicht);
+on('#bu-nieuw-csv', 'click', async () => {
+  if (!(await BU.exportCsv())) $('#bu-csv-fallback').forEach((t) => t.scrollIntoView({block: 'center'}));
+});
+on('#bu-nieuw-ok', 'click', async () => {
+  const i = $('#bu-nieuw-start')[0]; const d = i ? new Date(i.value) : null;
+  const dl = BU.leesDoel('bu-nd-');
+  const fout = !d || isNaN(d) ? 'Ongeldige datum of tijd' : dl.fout || '';
+  $('#bu-nieuw-bad').forEach((p) => { p.hidden = !fout; zetTekst(p, fout); });
+  if (fout) return;
+  nieuwDicht();
+  const ok = await BU.nieuweWedstrijd(d, dl.doel);
+  $('#bu-start-in').forEach((x) => { x.value = toLocalInput(d); });
+  BU.zetDoelVelden('bu-doel-', dl.doel, true);
+  $('#bu-nieuw-done-t').forEach((t) => zetTekst(t, ok ? '✓ Nieuwe wedstrijd: start ronde 1 ' + DAGEN[d.getDay()] + ' ' + dmy(d) + ' ' + hm(d) + ', doel ' + BU.doelKort(dl.doel) + '.' : 'Niet alles kon gewist worden. Probeer het nog eens.'));
+  $('#bu-nieuw-done').forEach((p) => { p.hidden = false; p.className = 'bu-msg ' + (ok ? 'bu-ok' : 'bu-ba'); });
+  $('#bu-nieuw-undo').forEach((b) => { b.hidden = false; });
+  clearTimeout(BU.nieuwT); BU.nieuwT = setTimeout(() => $('#bu-nieuw-done').forEach((p) => { p.hidden = true; }), NIEUW_UNDO);
+});
+on('#bu-nieuw-undo', 'click', async () => {
+  clearTimeout(BU.nieuwT);
+  $('#bu-nieuw-undo').forEach((b) => { b.hidden = true; });
+  const ok = await BU.nieuwUndo();
+  $('#bu-start-in').forEach((x) => { x.value = toLocalInput(BU.start()); });
+  BU.zetDoelVelden('bu-doel-', BU.doel(), true);
+  $('#bu-nieuw-done-t').forEach((t) => zetTekst(t, ok ? '✓ Teruggezet: de vorige wedstrijd staat er weer.' : 'Terugzetten is niet (helemaal) gelukt.'));
+  $('#bu-nieuw-done').forEach((p) => { p.className = 'bu-msg ' + (ok ? 'bu-ok' : 'bu-ba'); });
+  BU.nieuwT = setTimeout(() => $('#bu-nieuw-done').forEach((p) => { p.hidden = true; }), 4000);
 });
 /* ---------- Geluid vrijgeven en scherm aan houden ----------
    Telefoons laten pas geluid toe na een tik. Elke tik/toets probeert de AudioContext te starten
@@ -1369,7 +1719,8 @@ on('#bu-sound', 'click', () => {
 });
 on('#bu-test-alarm', 'click', () => {
   BU.sound = true; BU.audioOn(); geluidHint();
-  alarm(6, '#f87171');
+  /* Zelfde signaal als op 3 minuten voor de start: 3 bellen */
+  alarm(3, '#f87171', 'bel');
 });
 on('#bu-sound-off', 'click', () => { BU.sound = false; geluidHint(); });
 /* Alarmvolume: Zacht / Normaal / Hard, en "Probeer" = één korte piep op dat volume */
@@ -1439,6 +1790,7 @@ function vulInstellingen() {
   const l = BU.loc();
   $('#bu-lat').forEach((i) => { if (document.activeElement !== i) i.value = String(l.lat); });
   $('#bu-lon').forEach((i) => { if (document.activeElement !== i) i.value = String(l.lon); });
+  BU.zetDoelVelden('bu-doel-', BU.doel());
   soundUi();
 }
 /* Knop of link naar een blok elders: data-goto="id" */
@@ -1723,6 +2075,10 @@ on('#sim-stop', 'click', async () => {
     const d = dash.data(id); if (d.status !== 'ok') continue;
     for (const r of d.data) if (r.test) await BU.del(path + '/' + r.id);
   }
+  /* Een in de testmodus beëindigde wedstrijd hoort ook bij de testdata */
+  delete BU.eindeLokaal['einde-test'];
+  const ins = dash.data('instellingen');
+  if (ins.status === 'ok' && ins.data.some((x) => x.id === 'einde-test')) await BU.del('data/crew/instellingen/einde-test');
   BU.sim = 0; BU.lastRound = BU.cur(); BU.offset = 0; BU.alerted = {}; BU.formLoaded = false;
   BU.binnenSnap = null; BU.undoMsg = null;
   simShow(); redrawAll(); dash.draw('binnen-undo'); dash.draw('nu-hero');
@@ -1806,7 +2162,6 @@ function logDicht() {
   if (BU.formN !== n) BU.loadRound(n);
   dash.draw('snel');
 }
-on('#bu-meer-invullen', 'click', () => BU.openLog(Math.max(BU.cur(), 1)));
 on('#bu-vorige-log', 'click', () => BU.openLog(BU.cur() - 1));
 BU.geef = function (greep, fles, caf, waar) {
   if (!form) return;
@@ -1826,6 +2181,8 @@ BU.geef = function (greep, fles, caf, waar) {
 BU.kies = async function (n, o) {
   const sr = BU.schemaRow(n).row;
   const row = {ronde: n, greep: o.gg, fles: o.gf || (sr ? sr.fles : ''), kh: o.extra ? null : o.kh, na: o.extra ? null : o.na, bak: String(o.p.bak || ''), cafeine: +o.p.cafeine || 0};
+  /* Gekozen terwijl het afwijkt van het plan: de reden blijft zichtbaar bij Klaarzetten */
+  if (o.afwijking) row.afwijking = o.afwijking;
   const ok = await BU.save('data/crew/keuze/r' + pad(n, 3), row);
   if (!ok) return;
   $('.bu-kies-ok').forEach((p) => { p.hidden = false; });
@@ -1862,7 +2219,9 @@ async function autoSave(nOver) {
   return ok;
 }
 on('#lf-clear', 'click', () => { BU.loadRound(Math.max(BU.cur(), 1)); });
-on('#bu-csv', 'click', async () => {
+on('#bu-csv', 'click', () => BU.exportCsv());
+/* Rondelog als CSV downloaden; lukt dat niet, dan staat de tekst om te kopiëren in #bu-csv-fallback (geeft false) */
+BU.exportCsv = async function () {
   const cols = ['ronde', 'rondetijd', 'binnen', 'binnenAangepast', 'aanpasReden', 'fles', 'greepWat', 'greepWaar', 'greep', 'flesWat', 'cafeine', 'plas', 'plasKleur', 'poep', 'poepSoort', 'maag', 'energie', 'slaperig', 'misselijk', 'kramp', 'temp', 'dorst', 'helder', 'pijn', 'voeten', 'opmerking', 'opgeslagen'];
   const esc = (v) => { const s = v == null ? '' : String(v); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   /* Binnentijd en correcties uit het protocol */
@@ -1875,8 +2234,9 @@ on('#bu-csv', 'click', async () => {
   try {
     const dl = await claude.use('downloads'); if (!dl) throw new Error('x');
     await dl.save({filename: 'rondelog-' + dmy(new Date()) + '.csv', data: csv});
-  } catch (e) { $('#bu-csv-fallback').forEach((t) => { t.value = csv; t.hidden = false; }); }
-});
+    return true;
+  } catch (e) { $('#bu-csv-fallback').forEach((t) => { t.value = csv; t.hidden = false; }); return false; }
+};
 on('#bu-log-wis', 'click', () => {
   $('#bu-log-wis-ok,#bu-log-wis-msg').forEach((b) => { b.hidden = false; });
   $('#bu-log-wis-done').forEach((p) => { p.hidden = true; });
@@ -1896,4 +2256,647 @@ on('#rf-q', 'input', (e) => { BU.filter.q = e.currentTarget.value.trim(); dash.d
   if (id === 'rf-nu') BU.filter.nu = t.checked; else if (id === 'rf-moment') BU.filter.moment = t.value; else BU.filter.bak = t.value;
   dash.draw('ruiltabel');
 }));
+
+/* =====================================================================
+   Bakken: voorraad, eigen producten en barcodescanner
+   data/crew/voorraad/<id>      {bak, product, aantal, gewijzigd}     id = 'b' + bak + '-' + slug(product)
+   data/crew/barcode/<code>     {code, product}                        code = cijfers (UPC-A als EAN-13)
+   data/crew/eigenproduct/<id>  {product, bak, portie, kh, na, code}   id = slug(product)
+   Opslaan zonder test-vlag (BU.restore): de voorraad hoort niet bij de racetijd.
+   ===================================================================== */
+const zoekNorm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const slug = (s) => zoekNorm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'x';
+const rijen = (naam) => { const d = dash.data(naam); return d.status === 'ok' && Array.isArray(d.data) ? d.data : []; };
+const getal = (v) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10).replace('.', ','));
+const leeg = (v) => v == null || v === '';
+/* Alle producten: de vaste lijst plus wat de crew zelf toevoegde (eigen: true) */
+BU.alleProd = function () {
+  const pr = dash.data('producten'); const vast = pr.status === 'ok' ? pr.data : [];
+  const namen = new Set(vast.map((p) => zoekNorm(p.product)));
+  const eigen = rijen('eigenproducten').filter((e) => e.product && !namen.has(zoekNorm(e.product)))
+    .map((e) => ({product: String(e.product), bak: String(e.bak || ''), portie: e.portie || '', kh: leeg(e.kh) ? null : +e.kh, na: leeg(e.na) ? null : +e.na, perGreep: 1, eigen: true, id: e.id, code: e.code || ''}));
+  return vast.concat(eigen);
+};
+BU.prodInfo = (naam) => BU.alleProd().find((p) => p.product === naam) || null;
+/* "1 gel (51 g): 30 g KH · 0 mg Na" (q = aantal porties per greep) */
+BU.khna = function (p, q) {
+  q = q || 1;
+  const d = [leeg(p.kh) ? '' : getal(+p.kh * q) + ' g KH', leeg(p.na) ? '' : Math.round(+p.na * q) + ' mg Na'].filter(Boolean);
+  return d.length ? d.join(' · ') : '';
+};
+BU.prodRegel = function (p) {
+  if (!p) return '';
+  const kn = BU.khna(p);
+  if (!kn) return p.portie || (p.eigen ? 'KH en natrium onbekend' : '');
+  return (p.portie ? p.portie + ': ' : '') + kn;
+};
+/* Voorraad */
+const vrId = (bak, product) => 'b' + bak + '-' + slug(product);
+BU.voorraad = (bak) => rijen('voorraad').filter((r) => +r.aantal > 0 && (bak == null || String(r.bak) === String(bak))).sort((a, b) => String(a.product).localeCompare(String(b.product), 'nl'));
+BU.voorraadVan = (product) => rijen('voorraad').filter((r) => r.product === product && +r.aantal > 0);
+BU.voorraadAan = () => rijen('voorraad').some((r) => +r.aantal > 0);
+BU.aantalIn = (bak, product) => { const r = rijen('voorraad').find((x) => x.id === vrId(bak, product)); return r ? Math.max(0, +r.aantal || 0) : 0; };
+/* Aantal zetten; geeft {path, voor} terug (voor ongedaan maken) of null als opslaan mislukte */
+BU.zetAantal = async function (bak, product, aantal) {
+  const id = vrId(bak, product), path = 'data/crew/voorraad/' + id;
+  const oud = rijen('voorraad').find((x) => x.id === id);
+  const voor = oud ? schoon(oud) : null;
+  aantal = Math.max(0, Math.round(aantal));
+  const ok = await BU.restore(path, aantal > 0 ? {bak: String(bak), product, aantal, gewijzigd: new Date().toISOString()} : null);
+  return ok ? {path, voor} : null;
+};
+BU.terugzetten = async function (stappen) {
+  let ok = true;
+  for (const s of (stappen || []).slice().reverse()) if (!(await BU.restore(s.path, s.voor))) ok = false;
+  return ok;
+};
+function bakNaam(bak) { return 'bak ' + bak + (BU.binName(bak) ? ' · ' + BU.binName(bak) : ''); }
+/* Regel in een voorraadlijst: naam, KH/Na en − aantal + */
+function vrItem(r) {
+  const p = BU.prodInfo(r.product);
+  const it = mk('div', 'bu-vri');
+  const t = mk('div', 'bu-vri-t'); t.append(mk('b', null, r.product));
+  const info = BU.prodRegel(p); if (info) t.append(mk('small', null, info));
+  if (p && p.eigen) {
+    const e = mk('button', 'bu-linkbtn', 'Eigen product · aanpassen', {type: 'button'});
+    e.addEventListener('click', () => BU.pfOpen({edit: p}));
+    t.append(e);
+  }
+  const st = mk('div', 'bu-step');
+  const min = mk('button', null, '−', {type: 'button', 'aria-label': 'Eén ' + r.product + ' eruit'});
+  const plus = mk('button', null, '+', {type: 'button', 'aria-label': 'Eén ' + r.product + ' erbij'});
+  min.addEventListener('click', () => BU.zetAantal(r.bak, r.product, BU.aantalIn(r.bak, r.product) - 1));
+  plus.addEventListener('click', () => BU.zetAantal(r.bak, r.product, BU.aantalIn(r.bak, r.product) + 1));
+  st.append(min, mk('output', null, String(r.aantal), {'aria-label': 'Aantal ' + r.product}), plus);
+  it.append(t, st);
+  return it;
+}
+BU.vrLijst = function (bak) {
+  const vr = BU.voorraad(bak);
+  if (!vr.length) return [mk('p', 'bu-vr-leeg', 'Nog niets gescand in deze bak.')];
+  return vr.map(vrItem);
+};
+/* Rij met 8 gekleurde bakknoppen */
+function bakkies(el, gekozen, opKlik) {
+  const b = dash.data('bakken'); const lijst = b.status === 'ok' ? b.data : [];
+  el.replaceChildren(...lijst.map((r) => {
+    const k = mk('button', null, String(r.bak), {type: 'button', 'aria-pressed': String(String(r.bak) === String(gekozen)), 'aria-label': 'Bak ' + r.bak + ' ' + r.naam});
+    k.style.background = r.kleur || '#64748b';
+    k.addEventListener('click', () => opKlik(String(r.bak)));
+    return k;
+  }));
+}
+
+/* ---------- Scanner ---------- */
+const SC = BU.scan = {mode: 'in', bak: '1', gen: 0, stream: null, det: null, timer: null, laatst: {code: '', t: 0}, kiezen: false, stappen: null, wig: '', wigT: 0};
+try { const b = localStorage.getItem('bu-scan-bak'); if (b) SC.bak = b; } catch (e) {}
+const scEl = (id) => document.getElementById(id);
+function scStatus(t) { const s = scEl('bu-scan-status'); if (s) zetTekst(s, t); }
+function scBakUi() {
+  const sheet = scEl('bu-scan'); if (!sheet) return;
+  sheet.dataset.mode = SC.mode;
+  $('#bu-scan [data-scanmode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scanmode === SC.mode)));
+  const bk = scEl('bu-scan-bakken'); if (bk) bakkies(bk, SC.bak, (bak) => { SC.bak = bak; try { localStorage.setItem('bu-scan-bak', bak); } catch (e) {} scBakUi(); if (SC.kiezen && SC.herteken) SC.herteken(); });
+  const n = BU.voorraad(SC.bak).reduce((s, r) => s + (+r.aantal || 0), 0);
+  const bn = scEl('bu-scan-baknaam');
+  if (bn) {
+    bn.replaceChildren(chip(SC.bak), document.createTextNode((BU.binName(SC.bak) || 'bak ' + SC.bak) + ' '));
+    bn.append(mk('small', null, '· nu ' + n + (n === 1 ? ' stuk' : ' stuks')));
+  }
+  const h = scEl('bu-scan-inh-h'); if (h) zetTekst(h, 'In bak ' + SC.bak + (BU.binName(SC.bak) ? ' · ' + BU.binName(SC.bak) : ''));
+  dash.draw('scan-inhoud');
+  if (!SC.kiezen && SC.stream) scStatus(SC.mode === 'in' ? 'Houd de streepjescode in het kader' : 'Uit de bak: houd de streepjescode in het kader');
+}
+dash.draw('scan-inhoud', (el) => { el.replaceChildren(...BU.vrLijst(SC.bak)); });
+BU.scanOpen = function (bak, mode) {
+  if (bak) { SC.bak = String(bak); try { localStorage.setItem('bu-scan-bak', SC.bak); } catch (e) {} }
+  SC.mode = mode || 'in'; SC.kiezen = false; SC.stappen = null;
+  const sheet = scEl('bu-scan'); if (!sheet) return;
+  sheet.classList.remove('kiezen');
+  scEl('bu-scan-res').replaceChildren(); scEl('bu-scan-res').className = 'bu-scan-res';
+  BU.openOv('bu-scan');
+  if (BU.audioOn) BU.audioOn();
+  scBakUi();
+  scanStart();
+};
+on('#bu-scan-open', 'click', () => BU.scanOpen());
+on('#bu-scan [data-scanmode]', 'click', (e) => { SC.mode = e.currentTarget.dataset.scanmode; scBakUi(); });
+on('#bu-scan-retry', 'click', () => scanStart());
+on('#bu-scan-lamp', 'click', async (e) => {
+  const b = e.currentTarget; const tr = SC.stream && SC.stream.getVideoTracks()[0]; if (!tr) return;
+  const aan = b.getAttribute('aria-pressed') !== 'true';
+  try { await tr.applyConstraints({advanced: [{torch: aan}]}); b.setAttribute('aria-pressed', String(aan)); } catch (err) { b.hidden = true; }
+});
+on('#bu-scan-form', 'submit', (e) => {
+  e.preventDefault();
+  const i = scEl('bu-scan-code'); const v = i ? i.value : '';
+  if (i) { i.value = ''; i.blur(); }
+  BU.scanCode(v);
+});
+/* Handscanner (bluetooth/usb) typt de code razendsnel + Enter: opvangen zolang het scanvenster bovenaan staat */
+document.addEventListener('keydown', (e) => {
+  if (BU.topOv() !== 'bu-scan' || SC.kiezen) return;
+  const t = e.target; if (t && t.matches && t.matches('input,textarea,select')) return;
+  const nu = Date.now();
+  if (nu - SC.wigT > 100) SC.wig = '';
+  SC.wigT = nu;
+  if (e.key === 'Enter') { if (SC.wig.length >= 6) { e.preventDefault(); const c = SC.wig; SC.wig = ''; BU.scanCode(c); } return; }
+  if (e.key && e.key.length === 1 && /[0-9A-Za-z]/.test(e.key)) SC.wig += e.key;
+});
+function laadScript(src) {
+  return new Promise((ok, fout) => {
+    const s = document.createElement('script'); s.src = src; s.async = true;
+    s.onload = () => ok(); s.onerror = () => { s.remove(); fout(new Error('laden mislukt: ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+const FORMATEN = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'];
+/* Ingebouwde BarcodeDetector (Android Chrome), anders ZXing (vendor/, ook offline): iPhone, desktop */
+function maakDetector() {
+  if (SC.detP) return SC.detP;
+  SC.detP = (async () => {
+    if ('BarcodeDetector' in window) {
+      try {
+        const f = await window.BarcodeDetector.getSupportedFormats();
+        if (f.includes('ean_13')) { SC.native = true; return new window.BarcodeDetector({formats: FORMATEN.filter((x) => f.includes(x))}); }
+      } catch (e) {}
+    }
+    if (!window.BarcodeDetectionAPI) await laadScript('vendor/barcode-detector.js');
+    const api = window.BarcodeDetectionAPI;
+    if (!api || !api.BarcodeDetector) throw new Error('geen barcodelezer');
+    await api.prepareZXingModule({
+      overrides: {locateFile: (path, prefix) => (path.endsWith('.wasm') ? new URL('vendor/' + path, document.baseURI).href : prefix + path)},
+      fireImmediately: true
+    });
+    SC.native = false;
+    return new api.BarcodeDetector({formats: FORMATEN});
+  })();
+  SC.detP.catch(() => { SC.detP = null; });
+  return SC.detP;
+}
+function camUit(tekst) {
+  const c = scEl('bu-scan-cam'); if (c) c.classList.add('uit');
+  $('#bu-scan-retry').forEach((b) => { b.hidden = false; });
+  $('#bu-scan-lamp').forEach((b) => { b.hidden = true; });
+  scStatus(tekst + ' Typ de code hieronder.');
+}
+async function scanStart() {
+  scanStop();
+  const gen = SC.gen;
+  const cam = scEl('bu-scan-cam'), video = scEl('bu-scan-video');
+  if (!cam || !video) return;
+  cam.classList.remove('uit'); $('#bu-scan-retry').forEach((b) => { b.hidden = true; });
+  scStatus('Camera starten…');
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    camUit(window.isSecureContext ? 'Deze app of browser geeft geen toegang tot de camera.' : 'De camera werkt alleen in de online webapp (https).');
+    return;
+  }
+  let det;
+  try { det = await maakDetector(); } catch (e) { if (gen === SC.gen) camUit('De barcodelezer kon niet laden.'); return; }
+  if (gen !== SC.gen) return;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}});
+  } catch (e) {
+    if (gen !== SC.gen) return;
+    const n = e && e.name;
+    camUit(n === 'NotAllowedError' || n === 'SecurityError' ? 'Geen toestemming voor de camera. Sta de camera toe (slotje of instellingen van de browser) en tik op "Camera opnieuw proberen".' :
+      n === 'NotFoundError' || n === 'OverconstrainedError' ? 'Geen camera gevonden.' : n === 'NotReadableError' ? 'De camera is bezet door een andere app.' : 'Camera starten lukte niet.');
+    return;
+  }
+  if (gen !== SC.gen || BU.topOv() === null || scEl('bu-scan').hidden) { stream.getTracks().forEach((t) => t.stop()); return; }
+  SC.stream = stream; SC.det = det;
+  video.srcObject = stream;
+  try { await video.play(); } catch (e) {}
+  const tr = stream.getVideoTracks()[0];
+  try { const p = tr.applyConstraints({advanced: [{focusMode: 'continuous'}]}); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  let caps = {}; try { caps = tr.getCapabilities ? tr.getCapabilities() : {}; } catch (e) {}
+  $('#bu-scan-lamp').forEach((b) => { b.hidden = !caps.torch; b.setAttribute('aria-pressed', 'false'); });
+  scBakUi();
+  scanLus(gen);
+}
+function scanStop() {
+  SC.gen++;
+  clearTimeout(SC.timer); SC.timer = null;
+  if (SC.stream) { SC.stream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} }); SC.stream = null; }
+  const v = scEl('bu-scan-video'); if (v) { try { v.pause(); } catch (e) {} v.srcObject = null; }
+}
+BU.scanStop = scanStop;
+async function scanLus(gen) {
+  if (gen !== SC.gen) return;
+  const v = scEl('bu-scan-video');
+  const klaar = v && v.readyState >= 2 && v.videoWidth > 0;
+  if (klaar && BU.topOv() === 'bu-scan' && !SC.kiezen && !document.hidden && SC.det) {
+    let res = [];
+    try { res = await SC.det.detect(v); } catch (e) {}
+    if (gen !== SC.gen) return;
+    const r = (res || []).find((x) => x && x.rawValue);
+    if (r) gezien(r.rawValue);
+  }
+  SC.timer = setTimeout(() => scanLus(gen), SC.native ? 100 : 150);
+}
+/* Dezelfde code die in beeld blijft telt één keer; pas weer na 1,2 s uit beeld */
+function gezien(raw) {
+  const code = normCode(raw); if (!code) return;
+  const nu = performance.now();
+  if (code === SC.laatst.code && nu - SC.laatst.t < 1200) { SC.laatst.t = nu; return; }
+  SC.laatst = {code, t: nu};
+  BU.scanCode(code);
+}
+function normCode(raw) {
+  let c = String(raw || '').trim().replace(/\s+/g, '');
+  if (!/^[0-9A-Za-z\-.]{4,40}$/.test(c)) return '';
+  if (/^\d{12}$/.test(c)) c = '0' + c; /* UPC-A = EAN-13 met een 0 ervoor */
+  return c.replace(/[^0-9A-Za-z-]/g, '');
+}
+function piep(soort) {
+  try { navigator.vibrate && navigator.vibrate(soort === 'fout' ? [80, 60, 80] : 40); } catch (e) {}
+  if (!BU.ac || BU.ac.state !== 'running') return;
+  const g0 = Math.max(0.15, BU.gain() * 0.6);
+  let t = BU.ac.currentTime + 0.01;
+  const kort = (f, d) => {
+    const o = BU.ac.createOscillator(), g = BU.ac.createGain();
+    o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(BU.ac.destination);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(g0, t + 0.01); g.gain.setValueAtTime(g0, t + d - 0.02); g.gain.linearRampToValueAtTime(0, t + d);
+    o.start(t); o.stop(t + d + 0.02); t += d + 0.04;
+  };
+  try {
+    if (soort === 'in') kort(1760, 0.09);
+    else if (soort === 'uit') { kort(1200, 0.07); kort(900, 0.09); }
+    else if (soort === 'nieuw') { kort(1320, 0.07); kort(1760, 0.07); }
+    else { kort(330, 0.16); kort(250, 0.2); }
+  } catch (e) {}
+}
+function flits(soort) {
+  const c = scEl('bu-scan-cam'); if (!c) return;
+  c.classList.remove('flits-in', 'flits-uit'); void c.offsetWidth; c.classList.add(soort === 'uit' ? 'flits-uit' : 'flits-in');
+  clearTimeout(SC.flitsT); SC.flitsT = setTimeout(() => c.classList.remove('flits-in', 'flits-uit'), 600);
+}
+BU.scanCode = function (raw) {
+  const code = normCode(raw);
+  if (!code) { piep('fout'); toonRes('wa', 'Geen geldige barcode', 'Probeer opnieuw of typ de cijfers onder de streepjes.'); return; }
+  const map = rijen('barcodes').find((r) => r.id === code || r.code === code);
+  const p = map ? BU.prodInfo(map.product) : null;
+  if (!p) return onbekend(code);
+  return doeActie(p);
+};
+function koppel(code, product) { return BU.restore('data/crew/barcode/' + code, {code, product}); }
+/* Resultaatkaart onder de camera */
+function toonRes(cls, groot, sub, extra) {
+  const r = scEl('bu-scan-res'); if (!r) return;
+  r.className = 'bu-scan-res ' + cls;
+  const kids = [mk('div', 'bu-scan-big', groot)];
+  if (sub) { const s = mk('div', 'bu-scan-sub'); if (Array.isArray(sub)) s.append(...sub); else s.textContent = sub; kids.push(s); }
+  (extra || []).forEach((x) => kids.push(x));
+  r.replaceChildren(...kids);
+}
+function knop(tekst, cls, fn) { const b = mk('button', 'bu-btn ' + (cls || ''), tekst, {type: 'button'}); b.addEventListener('click', fn); return b; }
+async function doeActie(p, bakVast) {
+  const info = BU.prodRegel(p);
+  if (SC.mode === 'in') {
+    const bak = bakVast || SC.bak; const nu = BU.aantalIn(bak, p.product);
+    const st = await BU.zetAantal(bak, p.product, nu + 1);
+    if (!st) { piep('fout'); toonRes('wa', 'Opslaan lukte niet', 'Er is niets veranderd. Probeer het nog eens.'); return; }
+    SC.stappen = [st]; piep('in'); flits('in'); scBakUi();
+    toonIn(p, bak, info);
+    return;
+  }
+  /* Uit de bak: eerst de gekozen bak, anders de bak waar hij wel in zit */
+  let bak = bakVast || SC.bak, nu = BU.aantalIn(bak, p.product), elders = false;
+  if (nu <= 0) {
+    const vr = BU.voorraadVan(p.product);
+    if (vr.length > 1 && !bakVast) {
+      piep('nieuw');
+      const acts = mk('div', 'bu-scan-acts');
+      vr.forEach((r) => acts.append(knop('Uit bak ' + r.bak + ' (' + r.aantal + ')', '', () => doeActie(p, String(r.bak)))));
+      toonRes('wa', p.product, 'Zit niet in bak ' + SC.bak + '. Uit welke bak haal je hem?', [acts]);
+      return;
+    }
+    if (vr.length === 1) { bak = String(vr[0].bak); nu = +vr[0].aantal || 0; elders = true; }
+  }
+  if (nu <= 0) { piep('fout'); toonRes('wa', p.product, 'Zit in geen enkele bak. Er is niets veranderd.', info ? [mk('div', 'bu-muted', info)] : []); return; }
+  const st = await BU.zetAantal(bak, p.product, nu - 1);
+  if (!st) { piep('fout'); toonRes('wa', 'Opslaan lukte niet', 'Er is niets veranderd. Probeer het nog eens.'); return; }
+  SC.stappen = [st]; piep('uit'); flits('uit'); scBakUi();
+  toonUit(p, bak, info, elders);
+}
+function toonIn(p, bak, info) {
+  const n = BU.aantalIn(bak, p.product);
+  const sub = [chip(bak), document.createTextNode('in ' + (BU.binName(bak) || 'bak ' + bak) + ' · '), mk('b', null, 'nu ' + n)];
+  const extra = [];
+  if (info) extra.push(mk('div', 'bu-muted', info));
+  if (p.bak && String(p.bak) !== String(bak) && !p.eigen) {
+    extra.push(mk('div', 'bu-wa', 'Let op: hoort volgens de lijst in ' + bakNaam(p.bak) + '.'));
+  }
+  const acts = mk('div', 'bu-scan-acts');
+  acts.append(knop('＋1 nog een', '', async () => {
+    const st = await BU.zetAantal(bak, p.product, BU.aantalIn(bak, p.product) + 1);
+    if (st) { SC.stappen = [st]; piep('in'); scBakUi(); toonIn(p, bak, info); }
+  }));
+  if (p.bak && String(p.bak) !== String(bak) && !p.eigen) {
+    acts.append(knop('Naar bak ' + p.bak, 'warn', async () => {
+      const a = await BU.zetAantal(bak, p.product, BU.aantalIn(bak, p.product) - 1);
+      const b = a && await BU.zetAantal(p.bak, p.product, BU.aantalIn(p.bak, p.product) + 1);
+      SC.stappen = [a, b].filter(Boolean); scBakUi();
+      if (b) { piep('in'); toonIn(p, String(p.bak), info); }
+    }));
+  }
+  acts.append(knop('Ongedaan maken', 'ghost', ongedaan));
+  extra.push(acts);
+  toonRes('in', '＋1 ' + p.product, sub, extra);
+}
+function toonUit(p, bak, info, elders) {
+  const n = BU.aantalIn(bak, p.product);
+  const sub = [chip(bak), document.createTextNode('uit ' + (BU.binName(bak) || 'bak ' + bak) + ' · '), mk('b', null, n ? 'nog ' + n : 'nu op')];
+  const extra = [];
+  if (elders) extra.push(mk('div', 'bu-wa', 'Zat niet in bak ' + SC.bak + ', wel in bak ' + bak + '.'));
+  if (info) extra.push(mk('div', 'bu-muted', info));
+  const acts = mk('div', 'bu-scan-acts');
+  if (n > 0) acts.append(knop('−1 nog een', '', async () => {
+    const st = await BU.zetAantal(bak, p.product, BU.aantalIn(bak, p.product) - 1);
+    if (st) { SC.stappen = [st]; piep('uit'); scBakUi(); toonUit(p, bak, info, false); }
+  }));
+  acts.append(knop('Ongedaan maken', 'ghost', ongedaan));
+  extra.push(acts);
+  toonRes('uit', '−1 ' + p.product, sub, extra);
+}
+async function ongedaan() {
+  const st = SC.stappen; SC.stappen = null;
+  if (!st || !st.length) return;
+  const ok = await BU.terugzetten(st);
+  scBakUi();
+  toonRes(ok ? '' : 'wa', ok ? 'Ongedaan gemaakt' : 'Ongedaan maken lukte niet', ok ? 'De voorraad staat weer zoals hij was.' : 'Controleer de voorraad hieronder.');
+}
+/* Onbekende barcode: één keer kiezen welk product het is (of een nieuw product maken) */
+function onbekend(code) {
+  piep('nieuw');
+  SC.kiezen = true;
+  const sheet = scEl('bu-scan'); if (sheet) sheet.classList.add('kiezen');
+  const pend = SC.pend = {code, off: null, zoekt: navigator.onLine !== false && /^\d{8,14}$/.test(code), q: ''};
+  const klaarMet = () => {
+    SC.kiezen = false; SC.herteken = null;
+    if (sheet) sheet.classList.remove('kiezen');
+    SC.laatst = {code, t: performance.now()};
+  };
+  const kies = async (p) => {
+    if (!(await koppel(code, p.product))) { piep('fout'); return; }
+    klaarMet(); doeActie(p);
+  };
+  const lijst = mk('div', 'bu-pick'); const sugBox = mk('div', 'bu-pick'); const offP = mk('p', 'bu-muted');
+  const zoek = mk('input', 'bu-in', null, {type: 'search', placeholder: 'Zoek in alle producten', 'aria-label': 'Zoek product', enterkeyhint: 'search', autocomplete: 'off'});
+  const pickBtn = (p, sug) => {
+    const b = mk('button', 'bu-pick-b' + (sug ? ' sug' : ''), null, {type: 'button'});
+    if (p.bak) b.append(chip(p.bak));
+    const s = mk('span', 'bu-pick-t'); s.append(mk('b', null, p.product)); const r = BU.prodRegel(p); if (r) s.append(mk('small', null, r));
+    b.append(s); b.addEventListener('click', () => kies(p)); return b;
+  };
+  const tekenLijst = () => {
+    const q = zoekNorm(pend.q).trim();
+    let ps = BU.alleProd();
+    if (q) ps = ps.filter((p) => q.split(/\s+/).every((t) => zoekNorm([p.product, p.zoekwoorden, p.portie, BU.binName(p.bak)].join(' ')).includes(t)));
+    else ps = ps.filter((p) => String(p.bak) === String(SC.bak));
+    lijst.replaceChildren(...(ps.length ? ps.slice(0, 30).map((p) => pickBtn(p)) : [mk('p', 'bu-muted', q ? 'Niets gevonden. Maak een nieuw product.' : 'Geen producten in deze bak op de lijst. Zoek hierboven of maak een nieuw product.')]));
+    lh.textContent = q ? 'Gevonden' : 'Op de lijst voor bak ' + SC.bak;
+  };
+  const lh = mk('h3', 'bu-sect');
+  zoek.addEventListener('input', () => { pend.q = zoek.value; tekenLijst(); });
+  const nieuw = knop('＋ Nieuw product', 'pri', () => BU.pfOpen({code, bak: SC.bak, off: pend.off, naam: pend.q || (pend.off && pend.off.naam) || '',
+    okLabel: SC.mode === 'in' ? 'Opslaan en in de bak' : 'Opslaan', klaar: (p) => { klaarMet(); doeActie(p); }}));
+  const annuleer = knop('Annuleren', 'ghost', () => { klaarMet(); toonRes('', 'Niet opgeslagen', 'Code ' + code + ' is niet gekoppeld. Scan verder.'); });
+  const acts = mk('div', 'bu-scan-acts'); acts.append(nieuw, annuleer);
+  const tekenOff = () => {
+    if (pend.zoekt) offP.textContent = 'Opzoeken in Open Food Facts…';
+    else if (pend.off) offP.textContent = 'Open Food Facts: ' + pend.off.naam + (pend.off.kh != null || pend.off.na != null ? ' · ' + [pend.off.kh != null ? getal(pend.off.kh) + ' g KH' : '', pend.off.na != null ? pend.off.na + ' mg Na' : ''].filter(Boolean).join(' · ') + ' ' + pend.off.basis : '');
+    else offP.textContent = '';
+    offP.hidden = !offP.textContent;
+    const sug = pend.off ? lijktOp(pend.off.naam) : [];
+    sugBox.replaceChildren(...(sug.length ? [mk('h3', 'bu-sect', 'Lijkt op')].concat(sug.map((p) => pickBtn(p, true))) : []));
+  };
+  SC.herteken = tekenLijst;
+  tekenLijst(); tekenOff();
+  toonRes('wa', 'Nieuwe barcode', 'Welk product is dit? Kies het één keer; daarna herkent de app deze code vanzelf.',
+    [mk('p', 'bu-muted', 'Code ' + code), offP, sugBox, zoek, lh, lijst, acts]);
+  try { scEl('bu-scan-res').scrollIntoView({block: 'start', behavior: 'smooth'}); } catch (e) {}
+  if (pend.zoekt) offZoek(code).then((o) => { if (SC.pend !== pend) return; pend.zoekt = false; pend.off = o; tekenOff(); });
+}
+/* Productgegevens bij een barcode opzoeken in Open Food Facts (alleen de barcode gaat mee). Mislukt = null. */
+async function offZoek(code) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const t = setTimeout(() => { if (ctl) ctl.abort(); }, 6000);
+  try {
+    const r = await fetch('https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json?fields=product_name,product_name_nl,brands,serving_size,nutriments', ctl ? {signal: ctl.signal} : {});
+    if (!r.ok) return null;
+    const j = await r.json(); if (!j || j.status !== 1 || !j.product) return null;
+    const p = j.product, n = p.nutriments || {};
+    const naam = String(p.product_name_nl || p.product_name || '').trim(), merk = String(p.brands || '').split(',')[0].trim();
+    const vol = naam && merk && !zoekNorm(naam).includes(zoekNorm(merk)) ? merk + ' ' + naam : (naam || merk);
+    if (!vol) return null;
+    const num = (v) => (v == null || v === '' || isNaN(+v) ? null : +v);
+    const portie = num(n.carbohydrates_serving) != null || num(n.sodium_serving) != null || num(n.salt_serving) != null;
+    const kh = num(portie ? n.carbohydrates_serving : n.carbohydrates_100g);
+    const naG = portie ? (num(n.sodium_serving) != null ? num(n.sodium_serving) : num(n.salt_serving) != null ? num(n.salt_serving) / 2.5 : null)
+      : (num(n.sodium_100g) != null ? num(n.sodium_100g) : num(n.salt_100g) != null ? num(n.salt_100g) / 2.5 : null);
+    return {naam: vol, portie: portie ? String(p.serving_size || '1 portie') : '100 g', basis: portie ? 'per portie' : 'per 100 g',
+      kh: kh == null ? null : Math.round(kh * 10) / 10, na: naG == null ? null : Math.round(naG * 1000)};
+  } catch (e) { return null; } finally { clearTimeout(t); }
+}
+function lijktOp(naam) {
+  const tok = (s) => zoekNorm(s).split(/[^a-z0-9]+/).filter((x) => x.length >= 3);
+  const q = new Set(tok(naam)); if (!q.size) return [];
+  return BU.alleProd().map((p) => {
+    let s = 0; tok(p.product).forEach((x) => { if (q.has(x)) s += 2; }); tok(p.zoekwoorden).forEach((x) => { if (q.has(x)) s += 1; });
+    return {p, s};
+  }).filter((x) => x.s >= 2).sort((a, b) => b.s - a.s).slice(0, 3).map((x) => x.p);
+}
+/* Camera uit als de app naar de achtergrond gaat, weer aan als hij terugkomt */
+document.addEventListener('visibilitychange', () => {
+  const open = scEl('bu-scan') && !scEl('bu-scan').hidden;
+  if (document.hidden) scanStop(); else if (open) scanStart();
+});
+
+/* ---------- Productformulier: nieuw of eigen product aanpassen (met KH en natrium) ---------- */
+const PF = {opts: null, bak: ''};
+BU.pfOpen = function (opts) {
+  const f = scEl('bu-pf-form'); if (!f) return;
+  PF.opts = opts || {}; const e = PF.opts.edit, o = PF.opts.off;
+  f.reset();
+  zetTekst(scEl('bu-pf-h'), e ? 'Product aanpassen' : 'Nieuw product');
+  f.elements.product.value = e ? e.product : (PF.opts.naam || '');
+  f.elements.portie.value = e ? (e.portie || '') : (o ? o.portie : '');
+  const kh = e ? e.kh : (o ? o.kh : null), na = e ? e.na : (o ? o.na : null);
+  f.elements.kh.value = leeg(kh) ? '' : getal(+kh);
+  f.elements.na.value = leeg(na) ? '' : String(Math.round(+na));
+  PF.bak = String(e ? (e.bak || '') : (PF.opts.bak || ''));
+  pfBak();
+  const off = scEl('bu-pf-off');
+  zetTekst(off, !e && o ? 'Gevonden in Open Food Facts, waarden ' + o.basis + (o.basis === 'per 100 g' ? ': pas ze aan naar 1 portie als dat nodig is.' : '. Controleer ze even.') : '');
+  const code = e ? e.code : PF.opts.code;
+  $('#bu-pf-code').forEach((p) => { p.hidden = !code; p.textContent = code ? 'Barcode ' + code : ''; });
+  $('#bu-pf-bad').forEach((p) => { p.hidden = true; });
+  $('#bu-pf-del').forEach((b) => { b.hidden = !e; b.textContent = 'Verwijderen'; b.dataset.zeker = ''; });
+  zetTekst(scEl('bu-pf-ok'), PF.opts.okLabel || 'Opslaan');
+  BU.openOv('bu-pf');
+};
+function pfBak() {
+  const el = scEl('bu-pf-bak'); if (!el) return;
+  bakkies(el, PF.bak, (bak) => { PF.bak = PF.bak === bak ? '' : bak; pfBak(); });
+}
+on('#bu-pf-form', 'input', (e) => {
+  /* Zout (g) → natrium (mg): zout × 400 */
+  if (e.target.name !== 'zout') return;
+  const v = String(e.target.value).trim().replace(',', '.'); const f = e.currentTarget;
+  if (v !== '' && isFinite(+v) && +v >= 0) f.elements.na.value = String(Math.round(+v * 400));
+});
+on('#bu-pf-form', 'submit', async (e) => {
+  e.preventDefault();
+  const f = e.currentTarget, bad = scEl('bu-pf-bad');
+  const fout = (t) => { if (bad) { bad.textContent = t; bad.hidden = false; } };
+  const naam = String(f.elements.product.value || '').trim().replace(/\s+/g, ' ');
+  if (!naam) { fout('Vul een naam in.'); f.elements.product.focus(); return; }
+  const num = (v) => { v = String(v || '').trim().replace(',', '.'); if (!v) return null; const x = Number(v); return isFinite(x) && x >= 0 ? x : NaN; };
+  const kh = num(f.elements.kh.value), na = num(f.elements.na.value);
+  if (Number.isNaN(kh) || Number.isNaN(na)) { fout('Koolhydraten en natrium: alleen een getal (of leeg laten).'); return; }
+  const o = PF.opts || {}, e0 = o.edit;
+  /* Bestaat er al een product op de vaste lijst met deze naam? Dan dat gebruiken. */
+  const pr = dash.data('producten');
+  const vast = pr.status === 'ok' ? pr.data.find((p) => zoekNorm(p.product) === zoekNorm(naam)) : null;
+  if (vast && !e0) {
+    if (o.code) await koppel(o.code, vast.product);
+    BU.closeOv('bu-pf');
+    if (o.klaar) o.klaar(vast);
+    return;
+  }
+  if (vast && e0) { fout('Er staat al een product "' + vast.product + '" op de lijst. Kies een andere naam.'); return; }
+  const row = {product: naam, bak: PF.bak, portie: String(f.elements.portie.value || '').trim(), kh: kh == null ? null : Math.round(kh * 10) / 10, na: na == null ? null : Math.round(na), code: (e0 ? e0.code : o.code) || '', gewijzigd: new Date().toISOString()};
+  const id = slug(naam);
+  let ok = await BU.restore('data/crew/eigenproduct/' + id, row);
+  if (ok && e0 && e0.id && e0.id !== id) {
+    /* Andere naam: oude weg, voorraad en barcodes meeverhuizen */
+    ok = await BU.restore('data/crew/eigenproduct/' + e0.id, null);
+    for (const r of rijen('voorraad').filter((x) => x.product === e0.product)) {
+      const n = +r.aantal || 0;
+      await BU.restore('data/crew/voorraad/' + r.id, null);
+      if (n > 0) await BU.zetAantal(r.bak, naam, BU.aantalIn(r.bak, naam) + n);
+    }
+    for (const b of rijen('barcodes').filter((x) => x.product === e0.product)) await koppel(b.id, naam);
+  }
+  if (ok && !e0 && o.code) ok = await koppel(o.code, naam);
+  if (!ok) { fout('Opslaan lukte niet. Probeer het nog eens.'); return; }
+  BU.closeOv('bu-pf');
+  if (o.klaar) o.klaar(BU.prodInfo(naam) || {product: naam, bak: row.bak, portie: row.portie, kh: row.kh, na: row.na, eigen: true});
+});
+on('#bu-pf-del', 'click', async (e) => {
+  const b = e.currentTarget; const p = PF.opts && PF.opts.edit; if (!p) return;
+  const vr = BU.voorraadVan(p.product).reduce((s, r) => s + (+r.aantal || 0), 0);
+  if (!b.dataset.zeker) {
+    b.dataset.zeker = '1'; b.textContent = vr ? 'Zeker? Ook de voorraad (' + vr + ') gaat weg' : 'Zeker? Tik nog eens';
+    clearTimeout(PF.delT); PF.delT = setTimeout(() => { b.dataset.zeker = ''; b.textContent = 'Verwijderen'; }, 5000);
+    return;
+  }
+  clearTimeout(PF.delT);
+  for (const r of rijen('voorraad').filter((x) => x.product === p.product)) await BU.restore('data/crew/voorraad/' + r.id, null);
+  for (const c of rijen('barcodes').filter((x) => x.product === p.product)) await BU.restore('data/crew/barcode/' + c.id, null);
+  await BU.restore('data/crew/eigenproduct/' + p.id, null);
+  BU.closeOv('bu-pf');
+});
+
+/* ---------- Iets anders geven / kiezen: alle producten, ook als ze afwijken van het plan ---------- */
+/* "Niets erbij": alleen de fles */
+const NIETS = {product: 'Niets', portie: '', bak: '', kh: 0, na: 0, perGreep: 1, soort: 'greep', niets: true};
+/* Elke greep (ook eigen producten) samen met drank f voor ronde n, en of dat past bij het plan en het doel.
+   Bij water (grepen: 2) telt de greep dubbel, zoals in het plan (2 grepen uit bak 2 of 3). */
+BU.greepOpties = function (n, f) {
+  f = f || BU.drankVoor(n);
+  const d = BU.doel(); const prev = BU.prevGreep(n);
+  const volg = (p) => (parseInt(p.bak, 10) || 99);
+  const prods = BU.alleProd().map((p, i) => ({p, i})).filter((x) => x.p.soort === 'greep' || x.p.eigen)
+    .sort((a, b) => volg(a.p) - volg(b.p) || a.i - b.i).map(({p}) => p);
+  return [NIETS].concat(prods).map((p) => {
+    let ok = true, why = '';
+    if (!p.eigen && !p.niets) { [ok, why] = BU.mag(p, n); if (ok && p.product === 'Noodles' && /noodle/i.test(prev)) { ok = false; why = 'vorige ronde ook noodles'; } }
+    const q = (+p.perGreep || 1) * (p.niets ? 1 : f.grepen || 1);
+    const gkh = leeg(p.kh) ? null : +p.kh * q, gna = leeg(p.na) ? null : +p.na * q;
+    /* Regels van het plan over de combinatie */
+    let flesWhy = '';
+    if (!p.niets) {
+      if (isCE(f) && !p.eigen && String(p.bak) === '4') flesWhy = 'bak 4 nooit met Carb & Electrolyte';
+      else if (isCE(f) && (gna || 0) > 150) flesWhy = 'meer dan 150 mg natrium naast Carb & Electrolyte';
+      else if ((f.k === 'W2' || f.k === 'CO2') && !p.eigen && !['2', '3'].includes(String(p.bak))) flesWhy = 'bij ' + f.naam + ' een greep uit bak 2 of 3';
+    }
+    const kh = gkh == null ? null : f.kh + gkh, na = gna == null ? null : f.na + gna;
+    /* Ver van het doel (instelbaar per wedstrijd) */
+    const ver = [];
+    if (kh != null && kh > d.khMax + 15) ver.push('veel koolhydraten (' + getal(kh) + ' g)');
+    if (kh != null && kh < d.khMin - 15) ver.push('weinig koolhydraten (' + getal(kh) + ' g)');
+    if (na != null && na > d.naMax + 300) ver.push('veel natrium (' + na + ' mg)');
+    if (na != null && na < d.naMin) ver.push('weinig natrium (' + na + ' mg)' + (f.na === 0 ? ', geef iets zouts of capsules' : ''));
+    const redenen = [ok ? '' : why, flesWhy, ver.join(' en ')].filter(Boolean);
+    return {p, q, gkh, gna, f, kh, na, past: !redenen.length, waarom: redenen.join('; '), info: ok ? why : '',
+      gg: p.niets ? 'Niets' : (q > 1 ? q + ' × ' : '') + p.product, gf: f.naam, extra: false};
+  });
+};
+/* Eén regel: product, KH/Na per greep, totaal met fles, past of waarom niet, knop */
+function optieRij(o, n, mode) {
+  const r = mk('div', 'bu-ai' + (o.past ? '' : ' no'));
+  const t = mk('div', 'bu-ai-t');
+  const h = mk('div'); if (o.p.bak) h.append(chip(o.p.bak));
+  h.append(mk('b', null, o.p.niets ? 'Niets erbij' : (o.q > 1 ? o.q + ' × ' : '') + o.p.product)); if (o.p.eigen) h.append(mk('span', 'bu-tag', 'eigen'));
+  t.append(h);
+  const kn = BU.khna(o.p, o.q);
+  if (o.p.niets) t.append(mk('div', 'bu-ai-n bu-muted', 'Alleen de fles, geen greep'));
+  else t.append(mk('div', 'bu-ai-n bu-muted', (o.p.portie ? o.p.portie + (o.q > 1 ? ' · per greep: ' : ': ') : '') + (kn || 'KH en natrium onbekend')));
+  if (o.kh != null || o.na != null) {
+    const tot = mk('div', 'bu-ai-n'); tot.append(document.createTextNode('Met ' + o.f.naam + ': '));
+    if (o.kh != null) tot.append(mk('b', khClass(o.kh), getal(o.kh) + ' g KH'));
+    if (o.kh != null && o.na != null) tot.append(document.createTextNode(' · '));
+    if (o.na != null) tot.append(mk('b', naClass(o.na), o.na + ' mg Na'));
+    t.append(tot);
+  }
+  if (o.past && o.p.eigen) t.append(mk('div', 'bu-ai-n bu-muted', 'Eigen product: kijk zelf of het past bij ronde ' + n + (n <= 10 ? ' (tot ronde 11 geen vast voedsel)' : '')));
+  else if (o.past) t.append(mk('div', 'bu-ai-ok', '✓ Past bij ronde ' + n + (o.info ? ' · ' + o.info : '')));
+  else t.append(mk('div', 'bu-ai-w', '⚠ ' + o.waarom.charAt(0).toUpperCase() + o.waarom.slice(1)));
+  if (BU.voorraadAan() && !o.p.niets) {
+    const vr = BU.voorraadVan(o.p.product); const tot = vr.reduce((s, x) => s + (+x.aantal || 0), 0);
+    t.append(mk('div', 'bu-ai-n ' + (tot ? 'bu-muted' : 'bu-wa'), tot ? tot + ' op voorraad (' + vr.map((x) => 'bak ' + x.bak).join(', ') + ')' : 'Niet op voorraad'));
+  }
+  const lab = mode === 'geef' ? (o.past ? 'Geef dit' : 'Toch geven') : (o.past ? 'Kies' : 'Toch kiezen');
+  const b = mk('button', 'bu-btn ' + (o.past ? 'pri' : 'warn'), lab, {type: 'button'});
+  b.addEventListener('click', () => optieKies(o, n, mode));
+  r.append(t, b);
+  return r;
+}
+function optieKies(o, n, mode) {
+  if (mode === 'geef') BU.geef(o.p.niets ? '' : o.gg, o.gf);
+  else BU.kies(n, Object.assign({}, o, {afwijking: o.past ? '' : o.waarom}));
+}
+BU.allesQ = {}; BU.allesOpen = {};
+function allesLijst(n, mode, flesVast) {
+  const opties = BU.greepOpties(n, flesVast);
+  const d = mk('details', 'bu-more bu-alles');
+  if (BU.allesOpen[mode]) d.open = true;
+  d.addEventListener('toggle', () => { BU.allesOpen[mode] = d.open; });
+  d.append(mk('summary', null, 'Zelf kiezen uit alle producten (' + opties.length + ')'));
+  d.append(mk('p', 'bu-muted', 'Alles mag. Groen past bij het plan; oranje wijkt af en zegt waarom.'));
+  const q = mk('input', 'bu-in bu-alles-q', null, {type: 'search', placeholder: 'Zoek, bv. bol, banaan, zout', 'aria-label': 'Zoek product', enterkeyhint: 'search', autocomplete: 'off'});
+  q.value = BU.allesQ[mode] || '';
+  const lijst = mk('div');
+  const teken = () => {
+    const ts = zoekNorm(q.value).split(/[\s,]+/).filter(Boolean);
+    const zicht = opties.filter((o) => {
+      if (!ts.length) return true;
+      const hay = zoekNorm([o.p.product, o.p.portie, o.p.zoekwoorden, o.p.smaak, o.p.vorm, BU.binName(o.p.bak), 'bak ' + o.p.bak].join(' '));
+      return ts.every((t) => [t, t.replace(/(en|s)$/, '')].filter((x) => x.length >= 2).some((v) => hay.includes(v)));
+    });
+    lijst.replaceChildren(...(zicht.length ? zicht.map((o) => optieRij(o, n, mode)) : [mk('p', 'bu-muted', 'Niets gevonden. Voeg het hieronder toe als nieuw product.')]));
+  };
+  q.addEventListener('input', () => { BU.allesQ[mode] = q.value; teken(); });
+  teken();
+  const eg = mk('div', 'bu-eigen');
+  eg.append(mk('p', 'bu-muted', 'Staat het er niet bij (bv. een broodje)? Voeg het toe, met koolhydraten en natrium.'));
+  eg.append(knop('＋ Nieuw product', 'bu-block', () => BU.pfOpen({naam: q.value.trim(), okLabel: mode === 'geef' ? 'Opslaan en geven' : 'Opslaan en kiezen',
+    klaar: (p) => { const o = BU.greepOpties(n, flesVast).find((x) => x.p.product === p.product); if (o) optieKies(o, n, mode); }})));
+  d.append(q, lijst, eg);
+  return d;
+}
+BU.allesLijst = allesLijst;
 })();

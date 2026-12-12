@@ -9,7 +9,7 @@
  */
 'use strict';
 
-const CACHE = "crewdashboard-310b7823a359";
+const CACHE = "crewdashboard-28d48fd98697";
 const BESTANDEN = [
   "app.js",
   "d3.min.js",
@@ -24,7 +24,9 @@ const BESTANDEN = [
   "icons/icon-maskable-512.png",
   "index.html",
   "manifest.webmanifest",
-  "shim.js"
+  "shim.js",
+  "vendor/barcode-detector.js",
+  "vendor/zxing_reader.wasm"
 ];
 const PREFIX = 'crewdashboard-';
 

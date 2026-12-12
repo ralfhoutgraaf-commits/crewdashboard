@@ -31,7 +31,11 @@
     protocol: 'data/crew/protocol',
     cafeine: 'data/crew/cafeine',
     keuzes: 'data/crew/keuze',
-    instellingen: 'data/crew/instellingen'
+    instellingen: 'data/crew/instellingen',
+    /* Bakken: voorraad per bak, barcode → product, en zelf toegevoegde producten */
+    voorraad: 'data/crew/voorraad',
+    barcodes: 'data/crew/barcode',
+    eigenproducten: 'data/crew/eigenproduct'
   };
   /* Startmoment zoals in de dashboardversie opgeslagen (LEESMIJ.md). */
   var DEFAULT_STORE = {'data/crew/instellingen': {start: {start: '2027-03-12T20:00'}}};
