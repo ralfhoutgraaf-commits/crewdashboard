@@ -102,12 +102,13 @@ details.bu-more[open]>summary::after,details.bu-bin[open]>summary::after,.bu-sig
 .bu:not([data-nufase="binnen"]):not([data-nufase="laatste"]):not([data-nufase="einde"]) .bu-when-binnen{display:none!important}
 .bu[data-nufase="binnen"] .bu-when-notbinnen,.bu[data-nufase="laatste"] .bu-when-notbinnen{display:none!important}
 .bu:not([data-nufase="einde"]) .bu-when-einde{display:none!important}
+.bu[data-geen="1"] #geven,.bu[data-geen="1"] .bu-loper-open{display:none!important}
 /* Beëindigd: alleen de samenvatting, snel loggen voor de laatste ronde en de weg naar de export */
 .bu[data-nufase="einde"] .bu-when-notbinnen,.bu[data-nufase="einde"] #bu-pauze,.bu[data-nufase="einde"] .bu-hero-pt,
 .bu[data-nufase="einde"] #geven,.bu[data-nufase="einde"] #bu-bijst{display:none!important}
-/* Pauze: fles en greep staan al in de checklist, dus de grote geef-kaart alleen als "Iets anders geven".
+/* Pauze: Geef nu toont alle vier lijstjes van de volgende ronde.
    Laatste minuten: alleen wat nodig is om hem weg te sturen (loggen kan daarna via "Vorige ronde aanvullen"). */
-.bu[data-nufase="binnen"] #geven [data-draw="klaar"],.bu[data-nufase="laatste"] #geven [data-draw="klaar"]{display:none}
+.bu[data-nufase="laatste"] #geven [data-draw="klaar"]{display:none}
 .bu[data-nufase="laatste"] #bu-snel,.bu[data-nufase="laatste"] #bu-bijst{display:none!important}
 
 /* ---------- Nu: grote statuskaart ---------- */
@@ -248,6 +249,48 @@ details.bu-more[open]>summary::after,details.bu-bin[open]>summary::after,.bu-sig
 .bu-sb[aria-pressed="true"] .bu-sb-t{color:var(--fg)}
 .bu-saved{font-size:13px;font-weight:700;color:var(--ok)}
 
+/* ---------- Rondeplan ---------- */
+.bu-pl{display:grid;gap:10px}
+.bu-pl-g{display:grid;gap:4px}
+.bu-pl-l{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.bu-pl-i{font-size:18px;line-height:1.3}
+.bu-pl-tot{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-size:16px}
+.bu-pl-tot b{font-size:20px}
+.bu-pled{display:grid;gap:4px}
+.bu-pled-g{border-top:1px solid var(--line);padding-top:4px}
+.bu-pled-leeg{margin:2px 0 6px}
+.bu-pled-i{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}
+.bu-pled-t{min-width:0}
+.bu-pled-t b{font-size:17px}
+.bu-pled-add{margin:4px 0 8px}
+.bu-step{display:flex;align-items:center;gap:6px;flex:none}
+.bu-stepb{min-width:44px;min-height:44px;padding:0;font-size:22px;font-weight:800}
+.bu-step-n{min-width:22px;text-align:center;font-size:18px}
+.bu-plk{display:grid;gap:6px;margin-bottom:10px}
+.bu-plk-l{display:grid;gap:4px;max-height:50vh;overflow:auto}
+.bu-plk-b{display:flex;align-items:center;gap:8px;min-height:48px;width:100%;text-align:left;border-radius:12px;background:var(--surface2);border:1px solid var(--line);color:var(--fg);padding:6px 10px;cursor:pointer}
+.bu-plk-t{display:grid;flex:1 1 auto;min-width:0}
+.bu-plk-t small{font-size:13px}
+.bu-plk-plus{flex:none;font-size:22px;font-weight:800;color:var(--acc-fg)}
+.bu-zk-b{display:flex;flex-direction:column;gap:6px;flex:none}
+.bu-snel-ls{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:none;letter-spacing:0}
+.bu-snel-log{margin-bottom:10px}
+.bu-nodig{width:100%;border-collapse:collapse;font-size:15px}
+.bu-nodig th,.bu-nodig td{padding:6px 4px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.bu-nodig .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bu-porties{display:grid;gap:6px;margin-top:8px}
+/* Paneel open: de bovenbalk (met Vlag) blijft zichtbaar en aan te tikken */
+.bu.bu-ovopen .bu-top{z-index:58}
+.bu.bu-ovopen .bu-sheet{max-height:calc(100dvh - var(--toph,0px) - 8px)}
+.bu-doelnu{display:grid;gap:8px}
+.bu-doel-snel{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bu-doel-snel .bu-btn{min-width:0;padding-left:2px;padding-right:2px;font-size:14px}
+.bu-doel-rij{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bu-doel-l{flex:0 0 100px;font-weight:700}
+.bu-doel-w{flex:1 1 auto;min-width:0;text-align:center;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bu-doel-rij .bu-step{flex:1 1 auto;min-width:0}
+.bu-doel-wis{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0;font-size:15px}
+.bu-kopie{margin-top:8px}
 /* ---------- Actieknop onderin ---------- */
 .bu[data-tab="tab-nu"]:not([data-nufase="voor"]):not([data-nufase="einde"]),
 .bu[data-vfase="vooralarm"],.bu[data-vfase="verwacht"],.bu[data-vfase="laat"],.bu[data-vfase="krap"]{--act:76px}
@@ -619,17 +662,18 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-card bu-when-binnen" id="bu-pauze">
 <div class="bu-card-h"><h2>Pauze</h2><span class="bu-count" id="bu-pauze-tel"></span></div>
 <div class="bu-proto bu-ticks">
-<label class="bu-tick"><input type="checkbox" data-stap="5"><i aria-hidden="true"></i><span><b>Greep geven</b><small data-tick="greep">—</small></span></label>
+<label class="bu-tick"><input type="checkbox" data-stap="5"><i aria-hidden="true"></i><span><b>Eten geven</b><small data-tick="greep">—</small></span></label>
 <label class="bu-tick"><input type="checkbox" data-stap="3"><i aria-hidden="true"></i><span><b>Voeten en kleding</b><small>sokken, smeren, lagen</small></span></label>
 <label class="bu-tick"><input type="checkbox" data-stap="4"><i aria-hidden="true"></i><span><b>Toilet</b><small>plas en poep loggen</small></span></label>
-<label class="bu-tick"><input type="checkbox" data-stap="6"><i aria-hidden="true"></i><span><b>Fles meegeven</b><small data-tick="fles">—</small></span></label>
+<label class="bu-tick"><input type="checkbox" data-stap="6"><i aria-hidden="true"></i><span><b>Drinken geven</b><small data-tick="fles">—</small></span></label>
 <label class="bu-tick bu-tick-wide" id="bu-lamp"><input type="checkbox" data-stap="8"><i aria-hidden="true"></i><span><b>Hoofdlamp en heuplamp mee</b><small data-draw="lamp-info"></small></span></label>
 </div>
 </div>
 
 <div class="bu-card bu-klaar" id="geven">
-<div data-draw="klaar" data-source="schema keuzes log cafeine caf_etmaal">—</div>
-<details class="bu-more" id="bu-alts"><summary>Iets anders geven</summary><div data-draw="alternatieven" data-source="producten schema log keuzes instellingen eigenproducten">—</div></details>
+<div data-draw="klaar" data-source="keuzes log cafeine caf_etmaal instellingen producten eigenproducten voorraad">—</div>
+<details class="bu-more" id="bu-doelnu-d"><summary>Doel aanpassen (warm, koud, zweten)</summary><div data-draw="doel-nu" data-source="instellingen"></div><p class="bu-ok bu-doel-okmsg" hidden>✓ Opgeslagen</p></details>
+<details class="bu-more" id="bu-alts"><summary>Aanpassen voor deze ronde</summary><div data-draw="alternatieven" data-source="producten keuzes instellingen eigenproducten cafeine voorraad">—</div></details>
 </div>
 
 <div class="bu-card bu-when-binnen" id="bu-snel">
@@ -696,17 +740,14 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-seg" role="tablist" aria-label="Voeding">
 <button type="button" role="tab" data-seg="zoeken" aria-selected="true" aria-controls="bu-seg-zoeken">Zoeken</button>
 <button type="button" role="tab" data-seg="bakken" aria-selected="false" aria-controls="bu-seg-bakken">Bakken</button>
-<button type="button" role="tab" data-seg="schema" aria-selected="false" aria-controls="bu-seg-schema">Schema</button>
+<button type="button" role="tab" data-seg="schema" aria-selected="false" aria-controls="bu-seg-schema">Planning</button>
 <button type="button" role="tab" data-seg="producten" aria-selected="false" aria-controls="bu-seg-producten">Producten</button>
 </div>
 
 <div class="bu-segp" id="bu-seg-zoeken" data-segp="zoeken" role="tabpanel">
 <div class="bu-card" id="zoeker">
 <div class="bu-card-h"><h2>Wat wil de loper?</h2></div>
-<p class="bu-muted">Kies wat de loper de volgende ronde wil: eerst het drinken, dan het eten. Je ziet steeds koolhydraten en natrium van fles en greep samen. "Kies" zet het bij Klaarzetten op Nu.</p>
-<h3 class="bu-sect">1. Drinken</h3>
-<div data-draw="zoek-drank" data-source="schema keuzes"></div>
-<h3 class="bu-sect">2. Eten erbij</h3>
+<p class="bu-muted">Zoek wat de loper wil en zet het bij de volgende ronde: in de tent of mee. Je kunt zoveel producten toevoegen als je wilt; het staat dan bij Klaarzetten op Nu.</p>
 <div class="bu-zk">
 <div class="bu-f"><span class="t">Smaak</span><div class="bu-pills">
 <label class="bu-pill"><input type="radio" name="zk-smaak" value="" checked><span>Alles</span></label>
@@ -722,11 +763,11 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <label class="bu-pill"><input type="radio" name="zk-temp" value="warm"><span>Warm</span></label>
 <label class="bu-pill"><input type="radio" name="zk-temp" value="koud"><span>Koud of fris</span></label></div></div>
 </div>
-<div data-draw="zoeker" data-source="producten schema keuzes instellingen eigenproducten" style="margin-top:12px">—</div>
+<div data-draw="zoeker" data-source="producten keuzes instellingen eigenproducten" style="margin-top:12px">—</div>
 </div>
 <div class="bu-card" id="cafeine">
 <div class="bu-card-h"><h2>Cafeïne</h2></div>
-<p class="bu-muted">Max 100 mg per 3 uur en 498 mg per etmaal (vanaf 20:00; 6 mg/kg bij 83 kg). Niet in nacht 1 (rondes 1–12), daarna alleen na overleg met de crewbaas.</p>
+<p class="bu-muted">Max 100 mg per 3 uur en 498 mg per etmaal (vanaf 20:00; 6 mg/kg bij 83 kg). Alleen na overleg met de crewbaas.</p>
 <p class="bu-msg bu-cafwarn" id="bu-caf-vroeg" hidden>Let op: dit gaat over de afgesproken hoeveelheid cafeïne (100 mg per 3 uur of 498 mg per etmaal). Je kunt het toch geven en bevestigen, alleen na overleg met de crewbaas.</p>
 <div data-draw="caf" data-source="caf_etmaal cafeine">—</div>
 <div class="bu-cafbtns">
@@ -749,7 +790,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <li>Carb &amp; Electrolyte + greep uit bak 2, 3, 5 of 6.</li>
 <li>Carb Only + handje pepsels (beste) of noodles.</li>
 <li>Gewoon water + 2 capsules + 2 grepen uit bak 2 of 3.</li>
-<li>Cafeïne (bak 7): PF 30 Caffeine Gel of 500 ml cola, extra naast fles + greep.</li>
+<li>Cafeïne (bak 7): PF 30 Caffeine Gel of 500 ml cola, alleen na overleg.</li>
 <li>Niet: Carb &amp; Electrolyte met bak 4, Carb Only zonder zout of capsules, noodles 2 rondes achter elkaar.</li>
 </ul>
 </div>
@@ -758,24 +799,24 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-segp" id="bu-seg-schema" data-segp="schema" role="tabpanel" hidden>
 <div class="bu-card" id="bu-rondekijk">
 <div class="bu-card-h"><h2>Per ronde</h2></div>
-<div data-draw="geven" data-source="schema keuzes log">—</div>
+<p class="bu-muted">Wat de loper per ronde krijgt, in vier lijstjes. Doel per ronde: <span data-draw="doel-info" data-source="instellingen"></span>, alles samen (ook drinken in de tent; aan te passen onder Meer › Start).</p>
 <div class="bu-rnav">
 <button type="button" class="bu-btn" id="bu-prev">‹ Vorige</button>
 <button type="button" class="bu-btn" id="bu-now">Volgende start</button>
 <button type="button" class="bu-btn" id="bu-next">Volgende ›</button>
 </div>
+<div data-draw="geven" data-source="keuzes log instellingen producten eigenproducten cafeine voorraad">—</div>
 </div>
-<div class="bu-card" id="schema">
-<div class="bu-card-h"><h2>Voorbeeldschema</h2></div>
-<p class="bu-muted">Doel per ronde: 500 ml vocht, <span data-draw="doel-info" data-source="instellingen"></span> (1 fles + 1 greep; aan te passen onder Meer › Start). CE = Carb &amp; Electrolyte, CO = 1 portie Carb Only. Na ronde 40 herhaalt het patroon van rondes 13–36.</p>
-<details class="bu-more" id="bu-schema-alle"><summary>Toon het hele schema (alle rondes)</summary>
-<div class="bu-tablewrap">
-<table data-source="schema" data-row-key="ronde">
-<thead><tr><th data-field="ronde" class="n">R</th><th data-field="fles">Fles</th><th data-field="greep">Greep</th><th data-field="kh" class="n">KH</th><th data-field="na" class="n">Na</th></tr></thead>
-<tbody data-draw="schema"></tbody>
-</table>
+<div class="bu-card" id="bu-standaard">
+<div class="bu-card-h"><h2>Standaardronde</h2></div>
+<div data-draw="standaard" data-source="instellingen producten eigenproducten">—</div>
 </div>
-</details>
+<div class="bu-card" id="bu-nodig">
+<div class="bu-card-h"><h2>Nodig voor de hele wedstrijd</h2></div>
+<p class="bu-muted">Alles wat het plan van ronde 1 tot en met het gekozen aantal rondes gebruikt, naast wat je hebt ingescand. Handig bij het inpakken.</p>
+<div data-draw="nodig" data-source="keuzes instellingen producten eigenproducten voorraad">—</div>
+<div class="bu-row"><button type="button" class="bu-btn" id="bu-inpak">Inpaklijst delen</button></div>
+<textarea class="bu-in" id="bu-inpak-txt" rows="10" readonly hidden aria-label="Inpaklijst om te kopiëren"></textarea>
 </div>
 </div>
 
@@ -785,8 +826,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-filters">
 <input class="bu-in" type="search" id="rf-q" placeholder="Zoek: gel, suiker, zout, warm, blaren…" aria-label="Zoek product" enterkeyhint="search">
 <label class="bu-togglechip"><input type="checkbox" id="rf-nu">Alleen wat mag bij de volgende start</label>
-<select class="bu-in dash-select" id="rf-moment" aria-label="Dag of nacht"><option value="">Dag en nacht</option><option value="dag">Mag overdag</option><option value="nacht">Mag 's nachts</option></select>
-<select class="bu-in dash-select" id="rf-bak" aria-label="Bak"><option value="">Alle bakken</option><option value="1">Bak 1 Flessen</option><option value="2">Bak 2 Gels en chews</option><option value="3">Bak 3 Zoet</option><option value="4">Bak 4 Zout</option><option value="5">Bak 5 Warm</option><option value="6">Bak 6 Fruit</option><option value="7">Bak 7 Cafeïne</option><option value="8">Bak 8 Medicijnen en EHBO</option><option value="-">Geen bak</option></select>
+<select class="bu-in dash-select" id="rf-bak" aria-label="Bak"><option value="">Alle bakken</option><option value="1">Bak 1 Flessen</option><option value="2">Bak 2 Gels en chews</option><option value="3">Bak 3 Zoet</option><option value="4">Bak 4 Zout</option><option value="5">Bak 5 Warm</option><option value="6">Bak 6 Fruit</option><option value="7">Bak 7 Cafeïne</option><option value="8">Bak 8 Medicijnen en EHBO</option><option value="9">Bak 9 Brood en beleg</option><option value="-">Geen bak</option></select>
 </div>
 <div class="bu-prods" data-draw="ruiltabel" data-source="producten" data-row-key="product"></div>
 </div>
@@ -819,13 +859,14 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 </div>
 <p class="bu-muted" data-draw="nu-sub">—</p>
 <p class="bu-muted">Elk heel uur na de start begint een ronde. Rondes, klaarzetten, lamp en alarm rekenen vanaf deze tijd. Alleen aanpassen als de start verschuift.</p>
-<h3 id="bu-doel-kop">Doel per ronde (fles + greep)</h3>
-<p class="bu-muted">Per wedstrijd of simulatie in te stellen, bijvoorbeeld minder natrium als het koud is. Groen bij Klaarzetten en bij het kiezen betekent: binnen dit doel.</p>
+<h3 id="bu-doel-kop">Doel per ronde (alles samen)</h3>
+<p class="bu-muted">Het basisdoel voor deze wedstrijd of simulatie: alles wat de loper per ronde krijgt, samen. Groen bij Klaarzetten en Planning betekent: binnen dit doel. Tijdens de wedstrijd pas je het aan vanaf een ronde op Nu › Doel aanpassen (warm, koud, zweten).</p>
 <div class="bu-doel">
 <div class="bu-f"><span class="t">Koolhydraten per ronde (g)</span><div class="bu-doel-r"><input class="bu-in" id="bu-doel-kh-min" type="number" min="0" step="5" inputmode="numeric" aria-label="Koolhydraten van (gram)"><span>tot</span><input class="bu-in" id="bu-doel-kh-max" type="number" min="0" step="5" inputmode="numeric" aria-label="Koolhydraten tot (gram)"></div></div>
 <div class="bu-f"><span class="t">Natrium per ronde (mg)</span><div class="bu-doel-r"><input class="bu-in" id="bu-doel-na-min" type="number" min="0" step="50" inputmode="numeric" aria-label="Natrium van (milligram)"><span>tot</span><input class="bu-in" id="bu-doel-na-max" type="number" min="0" step="50" inputmode="numeric" aria-label="Natrium tot (milligram)"></div></div>
+<div class="bu-f"><span class="t">Vocht per ronde (ml)</span><div class="bu-doel-r"><input class="bu-in" id="bu-doel-v-min" type="number" min="0" step="50" inputmode="numeric" aria-label="Vocht van (milliliter)"><span>tot</span><input class="bu-in" id="bu-doel-v-max" type="number" min="0" step="50" inputmode="numeric" aria-label="Vocht tot (milliliter)"></div></div>
 </div>
-<div class="bu-row"><button type="button" class="bu-btn pri" id="bu-doel-save">Opslaan</button><button type="button" class="bu-btn ghost" id="bu-doel-std">Standaard: 50–60 g, 400–700 mg</button><span class="bu-msg bu-ok" id="bu-doel-ok" role="status" hidden>✓ Opgeslagen</span></div>
+<div class="bu-row"><button type="button" class="bu-btn pri" id="bu-doel-save">Opslaan</button><button type="button" class="bu-btn ghost" id="bu-doel-std">Standaard: 50–60 g, 400–700 mg, 450–750 ml</button><span class="bu-msg bu-ok" id="bu-doel-ok" role="status" hidden>✓ Opgeslagen</span></div>
 <p class="bu-msg bu-ba" id="bu-doel-bad" hidden></p>
 <h3>Locatie en lamp</h3>
 <p class="bu-muted" data-draw="loc-info">—</p>
@@ -859,10 +900,12 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-row"><button type="button" class="bu-btn" id="bu-nieuw-csv">Exporteer eerst CSV</button></div>
 <label class="t bu-muted" for="bu-nieuw-start">Start ronde 1 van de nieuwe wedstrijd</label>
 <div class="bu-row"><input class="bu-in" id="bu-nieuw-start" type="datetime-local" style="flex:1 1 200px;width:auto"></div>
-<span class="t bu-muted">Doel per ronde voor deze wedstrijd (fles + greep)</span>
+<div class="bu-row"><label class="bu-togglechip"><input type="checkbox" id="bu-nieuw-geen">Nog geen starttijd: geen wedstrijd plannen</label></div>
+<span class="t bu-muted">Doel per ronde voor deze wedstrijd (alles samen)</span>
 <div class="bu-doel">
 <div class="bu-f"><span class="t">Koolhydraten (g)</span><div class="bu-doel-r"><input class="bu-in" id="bu-nd-kh-min" type="number" min="0" step="5" inputmode="numeric" aria-label="Koolhydraten van (gram)"><span>tot</span><input class="bu-in" id="bu-nd-kh-max" type="number" min="0" step="5" inputmode="numeric" aria-label="Koolhydraten tot (gram)"></div></div>
 <div class="bu-f"><span class="t">Natrium (mg)</span><div class="bu-doel-r"><input class="bu-in" id="bu-nd-na-min" type="number" min="0" step="50" inputmode="numeric" aria-label="Natrium van (milligram)"><span>tot</span><input class="bu-in" id="bu-nd-na-max" type="number" min="0" step="50" inputmode="numeric" aria-label="Natrium tot (milligram)"></div></div>
+<div class="bu-f"><span class="t">Vocht (ml)</span><div class="bu-doel-r"><input class="bu-in" id="bu-nd-v-min" type="number" min="0" step="50" inputmode="numeric" aria-label="Vocht van (milliliter)"><span>tot</span><input class="bu-in" id="bu-nd-v-max" type="number" min="0" step="50" inputmode="numeric" aria-label="Vocht tot (milliliter)"></div></div>
 </div>
 <p class="bu-msg bu-ba" id="bu-nieuw-bad" hidden>Ongeldige datum of tijd</p>
 <div class="bu-row"><button type="button" class="bu-btn danger" id="bu-nieuw-ok">Wis en begin opnieuw</button><button type="button" class="bu-btn ghost" id="bu-nieuw-annuleer">Annuleer</button></div>
@@ -921,7 +964,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <section class="bu-ov bu-sheet bu-pop" id="bu-pop" hidden role="dialog" aria-labelledby="bu-pop-h" aria-live="assertive" tabindex="-1">
 <div class="bu-sheet-h"><h2 id="bu-pop-h">Nieuwe ronde gestart</h2><button type="button" class="bu-x" data-close aria-label="Sluiten">×</button></div>
 <p class="bu-muted">Leg nu klaar voor de volgende start.</p>
-<div data-draw="pop" data-source="schema keuzes">—</div>
+<div data-draw="pop" data-source="keuzes instellingen">—</div>
 <div class="bu-sheet-f">
 <button type="button" class="bu-btn" id="bu-pop-anders">Iets anders kiezen</button>
 <button type="button" class="bu-btn pri" id="bu-pop-ok">✓ Klaargelegd</button>
@@ -987,7 +1030,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <label class="bu-pill"><input type="radio" name="helder" value="ja"><span>ja</span></label><label class="bu-pill"><input type="radio" name="helder" value="nee"><span>nee</span></label></div></div>
 <div class="bu-f"><label class="t" for="lf-pijn">Pijn of blessure (waar?)</label><input class="bu-in" id="lf-pijn" name="pijn" type="text"></div>
 </div></fieldset>
-<fieldset class="bu-grp"><legend>Fles en greep</legend><div class="bu-form">
+<fieldset class="bu-grp"><legend>Drinken en eten</legend><input type="hidden" name="lijst"><div class="bu-snel bu-snel-log" data-draw="log-lijst" data-source="log keuzes instellingen"></div><div class="bu-form">
 <div class="bu-f"><span class="t">Fles van de afgelopen ronde op?</span><div class="bu-pills">
 <label class="bu-pill"><input type="radio" name="fles" value="✓"><span>✓</span></label>
 <label class="bu-pill"><input type="radio" name="fles" value="½"><span>½</span></label>
@@ -1065,14 +1108,14 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 </form>
 </section>
 <section class="bu-ov bu-loper" id="bu-loper" hidden role="dialog" aria-modal="true" aria-label="Loperscherm" tabindex="-1">
-<div data-draw="loper" data-source="schema keuzes log" style="display:contents"></div>
+<div data-draw="loper" data-source="keuzes instellingen log" style="display:contents"></div>
 </section>
 
 <div class="bu-actbar" id="bu-actbar">
 <button type="button" class="bu-binnenbtn" id="bu-binnen">Loper is binnen</button>
 <button type="button" class="bu-btn bu-loper-open bu-when-binnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Loperscherm</button>
 </div>
-<p class="bu-toast bu-geef-msg bu-kies-ok" role="status" hidden>✓ Gekozen: staat nu bij Klaarzetten op Nu</p>
+<p class="bu-toast bu-geef-msg bu-kies-ok" role="status" hidden>✓ Toegevoegd aan de volgende ronde: staat bij Klaarzetten op Nu</p>
 <p class="bu-toast bu-geef-msg bu-geef-ok" role="status" hidden>✓ Gelogd in de rondelog</p>
 <p class="bu-toast bu-geef-msg caf bu-geef-caf" role="status" hidden>Cafeïne gegeven? Tel het ook mee onder Voeding › Zoeken › Cafeïne (na overleg).</p>
 <div class="bu-snack" id="bu-binnen-bar" data-draw="binnen-undo" data-source="protocol log" role="status" aria-live="polite" hidden></div>

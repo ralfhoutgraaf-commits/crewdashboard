@@ -9,7 +9,7 @@
  */
 'use strict';
 
-const CACHE = "crewdashboard-508e9a27f252";
+const CACHE = "crewdashboard-b5a44c5c1cde";
 const BESTANDEN = [
   "app.js",
   "d3.min.js",

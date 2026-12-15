@@ -13,7 +13,7 @@
   "kleur": "#f97316",
   "inhoud": "Upfront Gel, PF 30 Gel, PF 30 Chews, Dextro tabletjes",
   "greep": "1 gel (Upfront of PF 30), 1 pakje chews of 5 Dextro tabletjes",
-  "wanneer": "Gels en Dextro altijd, chews vanaf ronde 7"
+  "wanneer": "Altijd"
  },
  {
   "bak": "3",
@@ -21,7 +21,7 @@
   "kleur": "#ec4899",
   "inhoud": "Eierkoek, rijstwafels, ontbijtkoek, krentenbollen, mueslibollen, dropfruit, knijpfruit, stroopwafel, pannenkoek, bol met jam, Mars/Snickers minis, pindakaas, chocomelk",
   "greep": "1 bol, 1 pannenkoek, 2 Mars minis, handje dropfruit of 150 ml chocomelk of 3 rijstwafels, 1 plak ontbijtkoek of 1 krentenbol of mueslibol",
-  "wanneer": "Vanaf het ontbijt, ronde 11 (knijpfruit altijd). Stroopwafel, pindakaas, Mars, Snickers en mueslibol alleen overdag. Chocomelk vanaf dag 2"
+  "wanneer": "Altijd"
  },
  {
   "bak": "4",
@@ -29,7 +29,7 @@
   "kleur": "#eab308",
   "inhoud": "Zoute pepsels, Tuc, AH kaascroissant",
   "greep": "Handje pepsels (30 g), 30 g Tuc of 1 kaascroissant",
-  "wanneer": "Vanaf het ontbijt, ronde 11. Tuc en kaascroissant alleen overdag. Nooit met Carb & Electrolyte"
+  "wanneer": "Altijd. Nooit met Carb & Electrolyte"
  },
  {
   "bak": "5",
@@ -37,7 +37,7 @@
   "kleur": "#ef4444",
   "inhoud": "Krieltjes, bouillon, noodles",
   "greep": "100 g krieltjes, 250 ml bouillon of 1 beker noodles",
-  "wanneer": "Vanaf het ontbijt, ronde 11 (bouillon altijd). Noodles alleen overdag"
+  "wanneer": "Altijd"
  },
  {
   "bak": "6",
@@ -45,7 +45,7 @@
   "kleur": "#22c55e",
   "inhoud": "Rijpe banaan, watermeloen, mandarijn, sinaasappel stukjes",
   "greep": "1 banaan, 2 mandarijnen + watermeloen of 1 sinaasappel in stukjes",
-  "wanneer": "Vanaf het ontbijt, ronde 11"
+  "wanneer": "Altijd"
  },
  {
   "bak": "7",
@@ -53,7 +53,7 @@
   "kleur": "#a855f7",
   "inhoud": "PF 30 Caffeine Gel of cola 500 ml",
   "greep": "1 gel (100 mg), of 500 ml cola in de tent drinken (ca. 50 mg) en water + 2 capsules mee",
-  "wanneer": "Niet in nacht 1, alleen na overleg"
+  "wanneer": "Alleen na overleg"
  },
  {
   "bak": "8",
@@ -62,5 +62,13 @@
   "inhoud": "#Medicijnen (alleen na overleg met de crewbaas)\nParacetamol 500 mg: eerste keus pijnstiller, dosering volgens bijsluiter\nMaagzuurremmer (bijv. Rennie)\nLoperamide (Imodium): alleen bij diarree\n#EHBO en verzorging\nNut butter of vaseline tegen schuurplekken\nBlarenpleisters en sporttape\nOntsmettingsmiddel, steriele gaasjes en pleisters\nSchaar en pincet\nLippenbalsem en zonnebrand",
   "greep": "",
   "wanneer": ""
+ },
+ {
+  "bak": "9",
+  "naam": "Brood en beleg",
+  "kleur": "#d6a36b",
+  "inhoud": "Wit en bruin broodje, jam, honing, hagelslag, chocopasta, appelstroop, kaas, ham, boter",
+  "greep": "1 broodje met beleg naar keuze",
+  "wanneer": "Altijd"
  }
 ]

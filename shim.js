@@ -220,7 +220,10 @@
   function syncNative() {
     if (!NATIVE || !window.BU || typeof window.BU.start !== 'function') return;
     try {
-      var t = window.BU.start().getTime();
+      /* Beëindigd: de alarmen van de Android-app moeten ook stoppen. Stuur dan dezelfde verre starttijd als bij
+         "geen wedstrijd gepland" (1 jan 2100), zodat er nooit een alarm afgaat. */
+      var gestopt = typeof window.BU.gestopt === 'function' && window.BU.gestopt();
+      var t = gestopt ? new Date(2100, 0, 1, 20, 0, 0, 0).getTime() : window.BU.start().getTime();
       if (isFinite(t) && t !== lastStartSent) { lastStartSent = t; NATIVE.setRaceStart(t); }
     } catch (e) { console.error(e); }
   }
