@@ -495,7 +495,8 @@ details.bu-bin>summary{min-width:0;list-style:none;cursor:pointer;display:flex;a
 details.bu-bin>summary::-webkit-details-marker{display:none}
 .bu-bin-s{flex:1;min-width:0}
 .bu-bin-s b{display:block;font-size:16px}
-.bu-bin-s small{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bu-bin-s small{display:block;color:var(--muted);font-size:13px}
+.bu-bin-s small.bu-wa{color:var(--warn)}
 details.bu-bin[open] .bu-bin-s small{white-space:normal}
 .bu-bin dl{margin:0;padding:0 12px 12px}
 .bu-bin dt{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-top:8px}
@@ -530,6 +531,35 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 .bu-bakkies{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:6px;margin-top:12px}
 .bu-bakkies button{min-height:48px;border-radius:10px;border:3px solid transparent;color:#0b0f14;font-size:18px;font-weight:800;cursor:pointer;padding:0;opacity:.55}
 .bu-bakkies button[aria-pressed="true"]{border-color:#fff;opacity:1;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.bu-bakkies button.adv{opacity:.85}
+.bu-vr-stap{flex:none;display:grid;gap:4px;justify-items:end}
+.bu-step .bu-vr-n{width:auto;min-width:48px;padding:0 4px;background:transparent;border:1px dashed var(--line2);font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.bu-vr-in{width:84px;height:44px;text-align:center;font-size:18px;font-weight:800}
+.bu-vr-pk{display:flex;gap:4px}
+.bu-vr-pk .bu-btn{min-height:36px;padding:4px 10px;font-size:14px}
+.bu-vri-t .bu-vri-pak{color:var(--fg);font-weight:700}
+.bu-vr-mis{color:var(--warn,#fbbf24)}
+.bu-vr-misr{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:4px 0;min-height:48px}
+.bu-bin-aanp{margin-top:8px}
+.bu-bak-knoppen{margin-top:8px}
+.bu-bak-knoppen .bu-btn{flex:1 1 auto}
+.bu-scan-zonder{margin-top:8px}
+.bu-zs-aantal{align-items:center;justify-content:space-between;flex-wrap:wrap}
+.bu-zoek-p{display:grid;gap:8px;margin-top:8px}
+.bu-pill-b{min-height:40px;padding:4px 12px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--fg);font-size:15px;cursor:pointer}
+.bu-pill-b[aria-pressed="true"]{background:var(--surface3);border-color:#fff;font-weight:700}
+.bu-pl-blok,.bu-pled-blok{margin:10px 0 2px;font-size:15px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:8px}
+.bu-pl-blok.drink,.bu-pled-blok.drink{background:rgba(59,130,246,.18);color:#93c5fd}
+.bu-pl-blok.eten,.bu-pled-blok.eten{background:rgba(234,179,8,.16);color:#fde68a}
+.bu-blok-l{margin-top:4px}
+.bu-blok-tot{font-size:15px;padding-bottom:6px}
+.bu-blok-tot b{font-size:17px}
+.bu-verdeling{margin:6px 0 0}
+.bu-nodig-in{gap:12px;flex-wrap:wrap}
+.bu-nodig-in label{display:flex;align-items:center;gap:6px}
+.bu-nodig-in input{width:84px;flex:0 0 84px}
+.bu-nodig td small{display:block}
+.bu-nodig-vl{font-size:12px}
 .bu-scan-baknaam{margin:8px 0 0;font-size:15px;font-weight:700}
 .bu-scan-baknaam small{color:var(--muted);font-weight:600;font-size:13px}
 .bu-scan-cam{position:relative;margin-top:12px;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:42vh;max-height:42dvh;width:100%;border:3px solid #15803d}
@@ -560,7 +590,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 .bu-scan-hand label{display:block;margin-bottom:6px}
 .bu-scan-hand .bu-row{flex-wrap:nowrap}
 .bu-scan-hand .bu-in{flex:1 1 auto;min-width:0;font-variant-numeric:tabular-nums;letter-spacing:.04em}
-.bu-scan.kiezen .bu-scan-cam,.bu-scan.kiezen .bu-scan-hand{display:none}
+.bu-scan.kiezen .bu-scan-cam,.bu-scan.kiezen .bu-scan-hand,.bu-scan.kiezen .bu-scan-zonder{display:none}
 .bu-pick{display:grid;gap:6px;margin-top:8px}
 .bu-pick-b{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;text-align:left;background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:8px 12px;color:var(--fg);font-size:15px;cursor:pointer}
 .bu-pick-b .bu-pick-t{flex:1 1 auto;min-width:0}
@@ -844,20 +874,11 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 </div>
 
 <div class="bu-segp" id="bu-seg-bakken" data-segp="bakken" role="tabpanel" hidden>
-<div class="bu-card" id="bu-paklijst">
-<details id="bu-pak-d">
-<summary class="bu-card-h"><h2>Paklijst</h2><span class="bu-muted" id="bu-pak-n"></span></summary>
-<p class="bu-muted">Wat er in elke bak hoort. Voeg producten toe, kies zelf de bak (met advies), verplaats met ⋯ en maak zo nodig een nieuwe bak. Dit wordt gedeeld met de crew. Vink af wat je hebt ingepakt (de vinkjes blijven op deze telefoon) en scan het daarna in de bak. Hoeveel je voor de hele wedstrijd nodig hebt, staat onder Planning.</p>
-<div class="bu-row"><button type="button" class="bu-btn pri" id="bu-pak-plus">＋ Product toevoegen</button><button type="button" class="bu-btn" id="bu-bak-plus">＋ Nieuwe bak</button></div>
-<div class="bu-pakf" id="bu-pak-f" hidden>
-<label class="t bu-muted" for="bu-pak-naam">Product</label>
-<input class="bu-in" id="bu-pak-naam" list="bu-pak-dl" autocomplete="off" enterkeyhint="done" placeholder="Bijv. Tuc, zonnebrand of muesli">
-<datalist id="bu-pak-dl"></datalist>
-<p class="bu-muted" id="bu-pak-advies"></p>
-<div class="bu-bakkies" id="bu-pak-bakken" role="group" aria-label="In welke bak"></div>
-<p class="bu-msg" id="bu-pak-fout" hidden></p>
-<div class="bu-row"><button type="button" class="bu-btn pri" id="bu-pak-ok">Toevoegen</button><button type="button" class="bu-btn ghost" id="bu-pak-annuleer">Klaar</button></div>
-</div>
+<div class="bu-card" id="bakken">
+<div class="bu-card-h"><h2>Bakken</h2><span class="bu-muted">wat er nu in zit</span></div>
+<p class="bu-muted">Scan alles wat je inpakt: de app kiest de bak en je kunt hem wijzigen. Vers eten of geen streepjescode? Tik op Zonder streepjescode. Tik in een bak op een aantal om het te typen. Ook tijdens de wedstrijd: bijvullen scan je gewoon in; wat je geeft gaat vanzelf van de voorraad af.</p>
+<button type="button" class="bu-btn pri bu-block bu-scanbtn" id="bu-scan-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Scannen</button>
+<div class="bu-row bu-bak-knoppen"><button type="button" class="bu-btn" id="bu-zonder-open">Zonder streepjescode</button><button type="button" class="bu-btn ghost" id="bu-bak-plus">＋ Nieuwe bak</button></div>
 <div class="bu-pakf" id="bu-bak-f" hidden>
 <h3 class="bu-sect" id="bu-bak-f-h">Nieuwe bak</h3>
 <label class="t bu-muted" for="bu-bak-naam">Naam</label>
@@ -869,15 +890,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <p class="bu-msg bu-ba" id="bu-bak-fout" hidden></p>
 <div class="bu-row"><button type="button" class="bu-btn pri" id="bu-bak-ok">Opslaan</button><button type="button" class="bu-btn ghost" id="bu-bak-annuleer">Annuleren</button><button type="button" class="bu-btn danger" id="bu-bak-weg" hidden>Bak weghalen</button></div>
 </div>
-<div data-draw="paklijst" data-source="bakken voorraad instellingen producten eigenproducten">—</div>
-<div class="bu-row"><button type="button" class="bu-btn" id="bu-pak-deel">Paklijst delen</button><button type="button" class="bu-btn ghost" id="bu-pak-wis">Vinkjes wissen</button></div>
-<textarea class="bu-in" id="bu-pak-txt" rows="10" readonly hidden aria-label="Paklijst om te kopiëren"></textarea>
-</details>
-</div>
-<div class="bu-card" id="bakken">
-<div class="bu-card-h"><h2>Bakken</h2><span class="bu-muted">alleen wat is ingescand</span></div>
-<button type="button" class="bu-btn pri bu-block bu-scanbtn" id="bu-scan-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Scan producten in of uit een bak</button>
-<div class="bu-bins" data-draw="bakken" data-source="bakken voorraad producten eigenproducten">—</div>
+<div class="bu-bins" data-draw="bakken" data-source="bakken voorraad producten eigenproducten barcodes keuzes instellingen">—</div>
 <h3 class="bu-sect">Combinaties</h3>
 <ul class="bu-plain bu-muted">
 <li>Carb &amp; Electrolyte + greep uit bak 2, 3, 5 of 6.</li>
@@ -892,7 +905,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-segp" id="bu-seg-schema" data-segp="schema" role="tabpanel" hidden>
 <div class="bu-card" id="bu-rondekijk">
 <div class="bu-card-h"><h2>Per ronde</h2></div>
-<p class="bu-muted">Wat de loper per ronde krijgt, in vier lijstjes. Doel per ronde: <span data-draw="doel-info" data-source="instellingen"></span>, alles samen (ook drinken in de tent; aan te passen onder Meer › Start).</p>
+<p class="bu-muted">Wat de loper per ronde krijgt: eerst drinken, dan eten. Koolhydraten: 75% uit drinken en 25% uit eten. Doel per ronde: <span data-draw="doel-info" data-source="instellingen"></span>, alles samen (ook drinken in de tent; aan te passen onder Meer › Start).</p>
 <div class="bu-rnav">
 <button type="button" class="bu-btn" id="bu-prev">‹ Vorige</button>
 <button type="button" class="bu-btn" id="bu-now">Volgende start</button>
@@ -906,8 +919,8 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 </div>
 <div class="bu-card" id="bu-nodig">
 <div class="bu-card-h"><h2>Nodig voor de hele wedstrijd</h2></div>
-<p class="bu-muted">Alles wat het plan van ronde 1 tot en met het gekozen aantal rondes gebruikt, naast wat je hebt ingescand. Handig bij het inpakken.</p>
-<div data-draw="nodig" data-source="keuzes instellingen producten eigenproducten voorraad">—</div>
+<p class="bu-muted">Alles wat de planning van ronde 1 tot en met het gekozen aantal rondes gebruikt, plus reserve, naast wat er in de bakken zit. Rondes die je niet apart aanpast, volgen de standaardronde.</p>
+<div data-draw="nodig" data-source="keuzes instellingen producten eigenproducten voorraad barcodes log">—</div>
 <div class="bu-row"><button type="button" class="bu-btn" id="bu-inpak">Inpaklijst delen</button></div>
 <textarea class="bu-in" id="bu-inpak-txt" rows="10" readonly hidden aria-label="Inpaklijst om te kopiëren"></textarea>
 </div>
@@ -1152,9 +1165,8 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-sheet-h"><h2 id="bu-scan-h">Scannen</h2><button type="button" class="bu-x" data-close aria-label="Sluiten">×</button></div>
 <div class="bu-scan-mode" role="group" aria-label="In of uit de bak">
 <button type="button" data-scanmode="in" aria-pressed="true">＋ In de bak</button>
-<button type="button" data-scanmode="uit" aria-pressed="false">− Uit de bak</button>
+<button type="button" data-scanmode="uit" aria-pressed="false">− Weggooien</button>
 </div>
-<div class="bu-bakkies" id="bu-scan-bakken" role="group" aria-label="Welke bak"></div>
 <p class="bu-scan-baknaam" id="bu-scan-baknaam"></p>
 <div class="bu-scan-cam" id="bu-scan-cam">
 <video id="bu-scan-video" playsinline muted autoplay aria-label="Camerabeeld"></video>
@@ -1168,8 +1180,9 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <label for="bu-scan-code" class="bu-muted">Lukt de camera niet? Typ de cijfers onder de streepjes, of gebruik een handscanner.</label>
 <div class="bu-row"><input class="bu-in" id="bu-scan-code" type="text" inputmode="numeric" enterkeyhint="go" placeholder="Barcode, bv. 8712345678906" autocomplete="off" autocorrect="off" spellcheck="false"><button type="submit" class="bu-btn">OK</button></div>
 </form>
-<h3 class="bu-sect" id="bu-scan-inh-h">In deze bak</h3>
-<div class="bu-vrl" data-draw="scan-inhoud" data-source="voorraad producten eigenproducten"></div>
+<button type="button" class="bu-btn bu-block bu-scan-zonder" id="bu-scan-zonder">Zonder streepjescode (vers eten, geen code)</button>
+<h3 class="bu-sect" id="bu-scan-inh-h" hidden>In deze bak</h3>
+<div class="bu-vrl" data-draw="scan-inhoud" data-source="voorraad producten eigenproducten barcodes"></div>
 <div class="bu-sheet-f"><button type="button" class="bu-btn pri" data-close>Klaar</button></div>
 </section>
 <section class="bu-ov bu-sheet" id="bu-pf" hidden role="dialog" aria-modal="true" aria-labelledby="bu-pf-h" tabindex="-1">
