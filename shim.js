@@ -35,7 +35,11 @@
     /* Bakken: voorraad per bak, barcode → product, en zelf toegevoegde producten */
     voorraad: 'data/crew/voorraad',
     barcodes: 'data/crew/barcode',
-    eigenproducten: 'data/crew/eigenproduct'
+    eigenproducten: 'data/crew/eigenproduct',
+    /* Archief: afgelopen wedstrijden en simulaties (zie app.js, Archief) */
+    archief: 'data/crew/archief',
+    /* Powernaps per ronde (zie app.js, Powernap) */
+    slaap: 'data/crew/slaap'
   };
   /* Startmoment zoals in de dashboardversie opgeslagen (LEESMIJ.md). */
   var DEFAULT_STORE = {'data/crew/instellingen': {start: {start: '2027-03-12T20:00'}}};
