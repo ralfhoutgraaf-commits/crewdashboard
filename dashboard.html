@@ -680,7 +680,6 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 .bu-check{display:flex;gap:10px;align-items:center;min-height:48px;font-size:16px;cursor:pointer}
 .bu-check input{width:24px;height:24px;accent-color:var(--acc);flex:none}
 #bu-pwa .bu-row{margin:8px 0}
-.bu-pwa-card:has(#bu-pwa:empty){display:none}
 .bu-crew-card:has(#bu-crew:empty){display:none}
 #bu-crew .bu-row{margin:8px 0}
 #bu-crew .bu-muted{margin:8px 0}
@@ -710,6 +709,17 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 .bu-sim-wide{grid-column:1/-1}
 .bu-meer-kop{grid-column:1/-1;margin:12px 4px -4px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .bu-page>.bu-meer-kop:first-child{margin-top:0}
+/* Meer: kop van Crew delen (komt uit shim.js) als kaartkop; één kolom zonder uitgerekte kaarten */
+#bu-crew-blok>h3:first-child{margin:0 0 12px;font-size:18px;line-height:1.25;font-weight:700;letter-spacing:0;text-transform:none;color:inherit}
+#tab-meer{align-items:start}
+/* Meer: onderwerpen in- en uitklappen (kop is een knop) */
+.bu-klap{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;padding:8px 4px;margin:0;background:none;border:0;border-radius:10px;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;text-align:left;cursor:pointer}
+.bu-klap::after{content:"";flex:none;width:10px;height:10px;margin-right:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-3px);transition:transform .15s}
+.bu-klap[aria-expanded="false"]::after{transform:rotate(-45deg)}
+.bu-klap:focus-visible{outline:2px solid var(--line2);outline-offset:2px}
+#tab-meer .bu-meer-kop{margin:4px 0 -8px}
+#tab-meer>.bu-meer-kop:first-child{margin-top:-8px}
+.bu-ingeklapt{display:none!important}
 
 /* ---------- Breder scherm ---------- */
 @media (min-width:600px){.bu-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.bu-rlist{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}}
@@ -718,6 +728,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 .bu-page>.bu-hero,.bu-page>.bu-seg,.bu-page>.bu-segp,.bu-page>#logtabel,.bu-page>#stats-rondes,.bu-page>.bu-arch-top,.bu-page>.bu-arch-wide{grid-column:1/-1}
 .bu-segp{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
 .bu-prods{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+#tab-meer{grid-template-columns:minmax(0,720px);justify-content:center}
 }
 @media (min-width:900px){
 .bu{--nav-h:0px;padding-left:calc(92px + var(--sal))}
@@ -977,9 +988,8 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 
 <!-- ================= MEER ================= -->
 <section id="tab-meer" class="bu-page" aria-label="Meer" hidden>
-<h2 class="bu-meer-kop">Tijdens de wedstrijd</h2>
-<section class="bu-card bu-set" id="bu-tijdens">
-<div class="bu-card-h"><h2>Alarm en scherm</h2></div>
+<h2 class="bu-meer-kop"><button type="button" class="bu-klap" data-klap="alarm-en-scherm" aria-expanded="true">Alarm en scherm</button></h2>
+<section class="bu-card bu-set" id="bu-tijdens" aria-label="Alarm en scherm">
 <div class="bu-set-body">
 <div class="bu-setrow"><div><b>Geluid en trillen <span class="bu-state on" id="bu-sound-st">Aan</span></b><small>Piep op 5 min voor de start, op 3, 2 en 1 min net zo vaak als de bel bij de wedstrijd (3, 2, 1 keer), en bij het vooralarm.</small></div>
 <button type="button" class="bu-btn sm" id="bu-sound" hidden>Zet aan</button><button type="button" class="bu-btn sm" id="bu-sound-off">Zet uit</button></div>
@@ -993,12 +1003,8 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <p class="bu-muted">Zet het geluid aan op het toestel van de crewbaas. Op iPhone trilt het niet; dan knippert het scherm. Het bolletje naast de klok bovenin is groen als geluid, scherm en crew in orde zijn.</p>
 </div>
 </section>
-<section class="bu-card" id="bu-csv-kaart">
-<div class="bu-card-h"><h2>Rondelog</h2></div>
-<p class="bu-muted">Alle rondes als bestand, voor een spreadsheet of als extra backup.</p>
-<div class="bu-row"><button type="button" class="bu-btn" id="bu-csv">Exporteer als spreadsheet (CSV)</button></div>
-<textarea class="bu-in" id="bu-csv-fallback" rows="6" hidden aria-label="CSV om te kopiëren" style="margin-top:8px"></textarea>
-</section>
+
+<h2 class="bu-meer-kop"><button type="button" class="bu-klap" data-klap="crew" aria-expanded="true">Crew</button></h2>
 <section class="bu-card" id="crew">
 <div class="bu-card-h"><h2>Crewrollen</h2></div>
 <div class="bu-roles">
@@ -1007,12 +1013,12 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div><h3>3. Voeten en kleding</h3><p>Stoel klaar · sokken, smeren · lagen · hoofdlamp en heuplamp, reservebatterijen in het basecamp · Pauze afvinken.</p></div>
 </div>
 </section>
+<section class="bu-card bu-crew-card" id="bu-crew-kaart"><div id="bu-crew"></div></section>
 
-<h2 class="bu-meer-kop">Voor de wedstrijd</h2>
+<h2 class="bu-meer-kop"><button type="button" class="bu-klap" data-klap="wedstrijd" aria-expanded="true">Wedstrijd</button></h2>
 <section class="bu-card bu-set" id="bu-set">
-<div class="bu-card-h"><h2>Wedstrijd instellen</h2></div>
+<div class="bu-card-h"><h2 id="bu-start-blok">Start en rondetijd</h2></div>
 <div class="bu-set-body">
-<h3 id="bu-start-blok">Start</h3>
 <div class="bu-row">
 <label class="t bu-muted" for="bu-start-in" style="flex-basis:100%">Start ronde 1</label>
 <input class="bu-in" id="bu-start-in" type="datetime-local" style="flex:1 1 200px;width:auto">
@@ -1022,15 +1028,18 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 </div>
 <p class="bu-muted" data-draw="nu-sub">—</p>
 <p class="bu-muted">Elk heel uur na de start begint een ronde. Rondes, klaarzetten, lamp en alarm rekenen vanaf deze tijd. Alleen aanpassen als de start verschuift.</p>
-<h3>Verwachte rondetijd</h3>
 <div class="bu-row">
-<label class="t bu-muted" for="bu-schat-in" style="flex-basis:100%">Zolang er nog geen echte rondetijden zijn (ronde 1), rekent het vooralarm met deze tijd (minuten)</label>
+<label class="t bu-muted" for="bu-schat-in" style="flex-basis:100%">Verwachte rondetijd in minuten. Zolang er nog geen echte rondetijden zijn (ronde 1), rekent het vooralarm met deze tijd</label>
 <input class="bu-in" id="bu-schat-in" type="number" min="20" max="59" step="1" inputmode="numeric" style="width:96px">
 <button type="button" class="bu-btn" id="bu-schat-save">Opslaan</button>
 <span class="bu-msg bu-ok" id="bu-schat-ok" hidden>✓ Opgeslagen</span>
 <span class="bu-msg bu-ba" id="bu-schat-bad" hidden>Kies 20 tot 59 minuten</span>
 </div>
-<h3 id="bu-doel-kop">Doel per ronde (alles samen)</h3>
+</div>
+</section>
+<section class="bu-card bu-set" id="bu-doel-kaart">
+<div class="bu-card-h"><h2 id="bu-doel-kop">Doel per ronde</h2><span class="bu-muted">alles samen</span></div>
+<div class="bu-set-body">
 <p class="bu-muted">Het basisdoel voor deze wedstrijd of simulatie: alles wat de loper per ronde krijgt, samen. Groen bij Klaarzetten en Planning betekent: binnen dit doel. Tijdens de wedstrijd pas je het aan vanaf een ronde op Nu › Doel aanpassen (warm, koud, zweten).</p>
 <div class="bu-doel">
 <div class="bu-f"><span class="t">Koolhydraten per ronde (g)</span><div class="bu-doel-r"><input class="bu-in" id="bu-doel-kh-min" type="number" min="0" step="5" inputmode="numeric" aria-label="Koolhydraten van (gram)"><span>tot</span><input class="bu-in" id="bu-doel-kh-max" type="number" min="0" step="5" inputmode="numeric" aria-label="Koolhydraten tot (gram)"></div></div>
@@ -1040,7 +1049,11 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 </div>
 <div class="bu-row"><button type="button" class="bu-btn pri" id="bu-doel-save">Opslaan</button><button type="button" class="bu-btn ghost" id="bu-doel-std">Standaard: 50–60 g, 400–700 mg, 450–750 ml, 150–400 kcal</button><span class="bu-msg bu-ok" id="bu-doel-ok" role="status" hidden>✓ Opgeslagen</span></div>
 <p class="bu-msg bu-ba" id="bu-doel-bad" hidden></p>
-<h3>Locatie en lamp</h3>
+</div>
+</section>
+<section class="bu-card bu-set" id="bu-loc-kaart">
+<div class="bu-card-h"><h2>Locatie en lamp</h2></div>
+<div class="bu-set-body">
 <p class="bu-muted" data-draw="loc-info">—</p>
 <div class="bu-fields">
 <div class="bu-f"><label class="t" for="bu-lat">Breedtegraad</label><input class="bu-in" id="bu-lat" type="text" inputmode="decimal" autocomplete="off"></div>
@@ -1054,8 +1067,31 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <p class="bu-muted">Lamp bij de volgende start: <span data-draw="lamp-info">—</span></p>
 </div>
 </section>
-<section class="bu-card bu-crew-card" id="bu-crew-kaart"><div id="bu-crew"></div></section>
-<section class="bu-card bu-pwa-card" id="bu-pwa-kaart"><div id="bu-pwa"></div></section>
+<section class="bu-card" id="bu-einde-kaart">
+<div class="bu-card-h"><h2>Beëindigen of opnieuw</h2></div>
+<p class="bu-muted" data-draw="einde-st" data-source="instellingen log protocol">—</p>
+<div class="bu-row">
+<button type="button" class="bu-btn warn" id="bu-einde">Wedstrijd beëindigen</button>
+<button type="button" class="bu-btn danger" id="bu-einde-ok" hidden>Ja, nu beëindigen</button>
+<button type="button" class="bu-btn" id="bu-hervat" hidden>Toch doorgaan</button>
+<button type="button" class="bu-btn" id="bu-nieuw">Nieuwe wedstrijd</button>
+</div>
+<p class="bu-msg bu-wa" id="bu-einde-msg" hidden>Weet je het zeker? De klok en de alarmen stoppen nu. Er wordt niets gewist.</p>
+<div class="bu-nieuw" id="bu-nieuw-p" hidden>
+<h3>Nieuwe wedstrijd</h3>
+<p class="bu-msg bu-wa" id="bu-nieuw-wat"></p>
+<div class="bu-row"><button type="button" class="bu-btn" id="bu-nieuw-csv">Exporteer eerst als spreadsheet (CSV)</button></div>
+<label class="t bu-muted" for="bu-nieuw-start">Start ronde 1 van de nieuwe wedstrijd</label>
+<div class="bu-row"><input class="bu-in" id="bu-nieuw-start" type="datetime-local" style="flex:1 1 200px;width:auto"></div>
+<div class="bu-row"><label class="bu-togglechip"><input type="checkbox" id="bu-nieuw-geen">Nog geen starttijd: geen wedstrijd plannen</label></div>
+<p class="bu-muted">Het doel per ronde blijft zoals het is. Aanpassen doe je bij <button type="button" class="bu-linkbtn" data-goto="bu-doel-kaart">Wedstrijd › Doel per ronde</button>.</p>
+<p class="bu-msg bu-ba" id="bu-nieuw-bad" hidden>Ongeldige datum of tijd</p>
+<div class="bu-row"><button type="button" class="bu-btn danger" id="bu-nieuw-ok">Wis en begin opnieuw</button><button type="button" class="bu-btn ghost" id="bu-nieuw-annuleer">Annuleer</button></div>
+</div>
+<div class="bu-msg bu-ok" id="bu-nieuw-done" role="status" hidden><span id="bu-nieuw-done-t"></span><button type="button" class="bu-linkbtn" id="bu-nieuw-undo">Ongedaan maken</button></div>
+</section>
+
+<h2 class="bu-meer-kop"><button type="button" class="bu-klap" data-klap="oefenen" aria-expanded="true">Oefenen</button></h2>
 <section class="bu-card" id="bu-test">
 <div class="bu-card-h"><h2>Testmodus</h2></div>
 <p class="bu-muted">Oefen een race: de klok springt naar de gekozen ronde. Alles wat je dan invult wordt als test gemarkeerd en bij "Stop test" weer gewist.</p>
@@ -1072,29 +1108,16 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <p class="bu-muted">"Loper komt nu binnen" zet de klok op 50 minuten in de testronde en drukt op Loper is binnen. Met "Naar 5 min voor de start" hoor je het alarm op 5, 3, 2 en 1 minuut. "Speel 6 rondes na" vult 6 rondes met wisselende waarden in, zodat je Bijsturen, Rondes en het archief kunt bekijken.</p>
 </section>
 
-<h2 class="bu-meer-kop">Na de wedstrijd</h2>
-<section class="bu-card" id="bu-einde-kaart">
-<div class="bu-card-h"><h2>Wedstrijd</h2></div>
-<p class="bu-muted" data-draw="einde-st" data-source="instellingen log protocol">—</p>
-<div class="bu-row">
-<button type="button" class="bu-btn warn" id="bu-einde">Wedstrijd beëindigen</button>
-<button type="button" class="bu-btn danger" id="bu-einde-ok" hidden>Ja, nu beëindigen</button>
-<button type="button" class="bu-btn" id="bu-hervat" hidden>Toch doorgaan</button>
-<button type="button" class="bu-btn" id="bu-nieuw">Nieuwe wedstrijd</button>
+<h2 class="bu-meer-kop"><button type="button" class="bu-klap" data-klap="gegevens" aria-expanded="true">Gegevens</button></h2>
+<section class="bu-card bu-set" id="bu-pwa-kaart">
+<div class="bu-card-h"><h2>Back-up en spreadsheet</h2></div>
+<div class="bu-set-body">
+<div id="bu-pwa"></div>
+<h3>Rondelog als spreadsheet</h3>
+<p class="bu-muted">Alle rondes als bestand, voor een spreadsheet of als extra backup.</p>
+<div class="bu-row"><button type="button" class="bu-btn" id="bu-csv">Exporteer als spreadsheet (CSV)</button></div>
+<textarea class="bu-in" id="bu-csv-fallback" rows="6" hidden aria-label="CSV om te kopiëren" style="margin-top:8px"></textarea>
 </div>
-<p class="bu-msg bu-wa" id="bu-einde-msg" hidden>Weet je het zeker? De klok en de alarmen stoppen nu. Er wordt niets gewist.</p>
-<div class="bu-nieuw" id="bu-nieuw-p" hidden>
-<h3>Nieuwe wedstrijd</h3>
-<p class="bu-msg bu-wa" id="bu-nieuw-wat"></p>
-<div class="bu-row"><button type="button" class="bu-btn" id="bu-nieuw-csv">Exporteer eerst als spreadsheet (CSV)</button></div>
-<label class="t bu-muted" for="bu-nieuw-start">Start ronde 1 van de nieuwe wedstrijd</label>
-<div class="bu-row"><input class="bu-in" id="bu-nieuw-start" type="datetime-local" style="flex:1 1 200px;width:auto"></div>
-<div class="bu-row"><label class="bu-togglechip"><input type="checkbox" id="bu-nieuw-geen">Nog geen starttijd: geen wedstrijd plannen</label></div>
-<p class="bu-muted">Het doel per ronde blijft zoals het is. Aanpassen doe je bij <button type="button" class="bu-linkbtn" data-goto="bu-doel-kop">Voor de wedstrijd › Doel per ronde</button>.</p>
-<p class="bu-msg bu-ba" id="bu-nieuw-bad" hidden>Ongeldige datum of tijd</p>
-<div class="bu-row"><button type="button" class="bu-btn danger" id="bu-nieuw-ok">Wis en begin opnieuw</button><button type="button" class="bu-btn ghost" id="bu-nieuw-annuleer">Annuleer</button></div>
-</div>
-<div class="bu-msg bu-ok" id="bu-nieuw-done" role="status" hidden><span id="bu-nieuw-done-t"></span><button type="button" class="bu-linkbtn" id="bu-nieuw-undo">Ongedaan maken</button></div>
 </section>
 </section>
 </main>

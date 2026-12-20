@@ -296,7 +296,7 @@ dash.draw('nu-ronde', {
   unmount(el, t) { clearInterval(t); }
 });
 /* Statusbolletje in de kop: groen als het scherm aan blijft en (als dit toestel deelt) de crew bijgewerkt is.
-   Oranje = er is iets: tik voor Meer › Tijdens de wedstrijd. */
+   Oranje = er is iets: tik voor Meer › Alarm en scherm. */
 BU.toestelStatus = function () {
   const mis = [];
   if (!BU.wake) mis.push('scherm aan houden staat uit');
@@ -354,7 +354,7 @@ dash.draw('nu-aftel', {
 dash.draw('nu-sub', (el) => {
   const st = BU.start(); const n = BU.cur(); const nn = Math.max(n, 1);
   const e = BU.einde();
-  if (!e && BU.geen()) { el.textContent = 'Geen wedstrijd gepland. Kies een starttijd bij Meer › Na de wedstrijd › Nieuwe wedstrijd.'; return; }
+  if (!e && BU.geen()) { el.textContent = 'Geen wedstrijd gepland. Kies een starttijd bij Meer › Wedstrijd › Nieuwe wedstrijd.'; return; }
   const fase = e ? 'beëindigd om ' + hm(e.tijd) + ' in ronde ' + n : n === 0 ? 'nog niet gestart' : (BU.isDay(nn) ? 'overdag' : "'s nachts") + ', etmaal ' + BU.etmaal(nn);
   el.textContent = 'Start ronde 1: ' + DAGEN[st.getDay()] + ' ' + dmy(st) + ' ' + hm(st) + (BU.startSaved() ? '' : ' (standaard, nog niet opgeslagen)') + ' · ' + fase;
 });
@@ -1036,7 +1036,7 @@ BU.voorbereiding = function () {
   const heeft = (id) => inst.some((x) => x.id === id);
   const uit = [];
   const st = BU.start();
-  uit.push({ok: BU.startSaved() && !BU.geen(), t: BU.geen() ? 'Starttijd: nog geen wedstrijd gepland' : 'Starttijd: ' + DAGEN[st.getDay()] + ' ' + dmy(st) + ' ' + hm(st), naar: BU.geen() ? 'bu-einde-kaart' : 'bu-start-blok'});
+  uit.push({ok: BU.startSaved() && !BU.geen(), t: BU.geen() ? 'Starttijd: nog geen wedstrijd gepland' : 'Starttijd: ' + DAGEN[st.getDay()] + ' ' + dmy(st) + ' ' + hm(st), naar: BU.geen() ? 'bu-einde-kaart' : 'bu-set'});
   const std = BU.standaard();
   uit.push({ok: heeft('standaard'), t: heeft('standaard') ? 'Standaardronde ingevuld (' + std.length + (std.length === 1 ? ' product' : ' producten') + ')' : 'Standaardronde nog niet ingevuld', naar: 'bu-standaard'});
   const te = BU.nodigTekort();
@@ -1983,7 +1983,7 @@ on('#bu-nieuw-csv', 'click', async () => {
 on('#bu-nieuw-ok', 'click', async () => {
   const geen = !!($('#bu-nieuw-geen')[0] || {}).checked;
   const i = $('#bu-nieuw-start')[0]; const d = geen ? BU.geenStart() : i ? new Date(i.value) : null;
-  /* Het doel blijft het huidige basisdoel; aanpassen doe je bij Meer › Voor de wedstrijd */
+  /* Het doel blijft het huidige basisdoel; aanpassen doe je bij Meer › Wedstrijd */
   const dl = {doel: BU.doelBasis()};
   const fout = !d || isNaN(d) ? 'Ongeldige datum of tijd' : dl.fout || '';
   $('#bu-nieuw-bad').forEach((p) => { p.hidden = !fout; zetTekst(p, fout); });
@@ -2133,13 +2133,32 @@ BU.naarBlok = function (id) {
   const page = t.closest('.bu-page'); if (page) openTab(page.id);
   const seg = t.closest('.bu-segp'); if (seg) openSeg(seg.dataset.segp);
   if (t.tagName === 'DETAILS') t.open = true;
+  if (t.classList.contains('bu-ingeklapt') || t.closest('.bu-ingeklapt')) klapOpen(t.closest('.bu-ingeklapt') || t);
   t.scrollIntoView({block: 'start'});
 };
 BU.naarMeer = BU.naarBlok;
+/* Meer: onderwerpen in- en uitklappen. Welke dicht zijn blijft op dit toestel (localStorage 'bu-meer-dicht'). */
+const KLAP_KEY = 'bu-meer-dicht';
+function klapDicht() { try { return new Set(JSON.parse(localStorage.getItem(KLAP_KEY) || '[]')); } catch (e) { return new Set(); } }
+function klapZet(knop, open) {
+  knop.setAttribute('aria-expanded', open ? 'true' : 'false');
+  for (let el = knop.closest('.bu-meer-kop').nextElementSibling; el && !el.classList.contains('bu-meer-kop'); el = el.nextElementSibling) el.classList.toggle('bu-ingeklapt', !open);
+}
+function klapBewaar() {
+  const dicht = [...$('.bu-klap[aria-expanded="false"]')].map((k) => k.dataset.klap);
+  try { localStorage.setItem(KLAP_KEY, JSON.stringify(dicht)); } catch (e) {}
+}
+/* Open het onderwerp waar een kaart in zit (voor links naar een kaart in een dichtgeklapt onderwerp) */
+function klapOpen(kaart) {
+  let el = kaart; while (el && !el.classList.contains('bu-meer-kop')) el = el.previousElementSibling;
+  const knop = el && el.querySelector('.bu-klap'); if (knop) { klapZet(knop, true); klapBewaar(); }
+}
+{ const dicht = klapDicht(); $('.bu-klap').forEach((k) => klapZet(k, !dicht.has(k.dataset.klap))); }
+on('.bu-klap', 'click', (e) => { const k = e.currentTarget; klapZet(k, k.getAttribute('aria-expanded') !== 'true'); klapBewaar(); });
 on('[data-goto]', 'click', (e) => BU.naarBlok(e.currentTarget.dataset.goto));
 /* Een melding in de kop: naar Nu */
 on('.bu-top .bu-alert', 'click', () => { openTab('tab-nu'); window.scrollTo({top: 0, behavior: 'smooth'}); });
-on('#bu-simbar', 'click', () => { openTab('tab-meer'); $('#bu-test').forEach((t) => t.scrollIntoView({block: 'start'})); });
+on('#bu-simbar', 'click', () => BU.naarBlok('bu-test'));
 if (location.hash && /^#tab-/.test(location.hash)) openTab(location.hash.slice(1));
 let rsT = null;
 window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { const p = document.getElementById('tab-log'); if (p && !p.hidden) tekenGrafieken(); }, 250); });
@@ -4280,7 +4299,7 @@ BU.archAnalyse = function (row, andere) {
 
 /* Waar elke regel op steunt (getoond onder de regel en in Deel met Claude) */
 const ARCH_BRON = {
-  issnKh: 'Bron: sportvoedingsorganisatie ISSN, standpunt ultralopen (Tiller e.a. 2019): 30 tot 50 g koolhydraten per uur. Het doel zelf stel je in bij Meer › Voor de wedstrijd.',
+  issnKh: 'Bron: sportvoedingsorganisatie ISSN, standpunt ultralopen (Tiller e.a. 2019): 30 tot 50 g koolhydraten per uur. Het doel zelf stel je in bij Meer › Wedstrijd › Doel per ronde.',
   issnVocht: 'Bron: sportvoedingsorganisatie ISSN, ultralopen (2019): 450 tot 750 ml vocht per uur.',
   issnNa: 'Bron: sportvoedingsorganisatie ISSN, ultralopen (2019): natrium 500 tot 700 mg per liter drinken.',
   issnKcal: 'Bron: sportvoedingsorganisatie ISSN, ultralopen (2019): 150 tot 400 kcal per uur.',
@@ -4434,7 +4453,7 @@ function archLijst() {
   }
   const rows = toon ? alle : alle.filter((r) => r.soort !== 'simulatie');
   if (!rows.length && alle.length) box.append(mk('p', 'bu-muted', 'Alleen simulaties bewaard. Zet Toon simulaties aan om ze te zien.'));
-  else if (!rows.length) box.append(mk('p', 'bu-muted', 'Nog niets bewaard. Na Wedstrijd beëindigen (Meer › Na de wedstrijd) of Stop test komt het hier.'));
+  else if (!rows.length) box.append(mk('p', 'bu-muted', 'Nog niets bewaard. Na Wedstrijd beëindigen (Meer › Wedstrijd) of Stop test komt het hier.'));
   const lijst = mk('div', 'bu-arch-lijst');
   for (const r of rows) {
     const b = mk('button', 'bu-kline btn bu-arch-item', null, {type: 'button'});
