@@ -1191,12 +1191,21 @@
     var stil = Date.now() - (cs.laatstOk || cs.sinds);
     if (cs.fout && stil > 20000) {
       var geen = cs.laatstOk ? 'Geen verbinding sinds ' + hm(cs.laatstOk) : 'Nog geen verbinding';
-      return {t: geen + '. Alles blijft op dit toestel bewaard en gaat mee zodra er internet is' + (wacht ? ' (' + wacht + ' wachten)' : '') + '.', s: 'wa',
+      /* Wel internet maar de server antwoordt niet: dan staat het gratis Supabase-project waarschijnlijk op pauze */
+      var pauze = navigator.onLine !== false ? ' Wel internet maar geen crew? Dan staat de gratis server waarschijnlijk op pauze (na 7 dagen zonder gebruik). Vraag de eigenaar om project crewdashboard in Supabase aan te zetten (Restore).' : '';
+      return {t: geen + '. Alles blijft op dit toestel bewaard en gaat mee zodra er internet is' + (wacht ? ' (' + wacht + ' wachten)' : '') + '.' + pauze, s: 'wa',
         slecht: stil > CREW_BALK, kort: geen + (wacht ? ' · ' + wacht + (wacht === 1 ? ' wijziging wacht' : ' wijzigingen wachten') : '')};
     }
     if (cs.laatstOk) return {t: '✓ Gekoppeld. Bijgewerkt om ' + hms(cs.laatstOk) + (wacht ? ' · ' + wacht + ' nog te versturen' : '') + '.', s: 'ok', slecht: false};
     return {t: 'Verbinden…', s: '', slecht: false};
   }
+  /* Voor app.js (statusbolletje en voorbereiding): is dit toestel gekoppeld en loopt het goed? */
+  window.BU_crewInfo = function () {
+    if (!CREW_OK) return null;
+    if (!sync.crew) return {aan: false};
+    var st = crewStatus();
+    return {aan: true, ok: st.s === 'ok', tekst: st.kort || st.t};
+  };
   function crewUi() {
     var aan = !!sync.crew;
     var st = aan ? crewStatus() : null;
