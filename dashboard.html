@@ -302,7 +302,6 @@ details.bu-more[open]>summary::after,details.bu-bin[open]>summary::after,.bu-sig
 .bu-doel-w{flex:1 1 auto;min-width:0;text-align:center;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bu-doel-rij .bu-step{flex:1 1 auto;min-width:0}
 .bu-doel-wis{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0;font-size:15px}
-.bu-kopie{margin-top:8px}
 /* ---------- Actieknop onderin ---------- */
 .bu[data-tab="tab-nu"]:not([data-nufase="voor"]):not([data-nufase="einde"]),
 .bu[data-vfase="vooralarm"],.bu[data-vfase="verwacht"],.bu[data-vfase="laat"],.bu[data-vfase="krap"]{--act:76px}
@@ -767,7 +766,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <p class="bu-hero-sub bu-when-voor" data-draw="nu-sub">—</p>
 <div class="bu-hero-pt bu-when-binnen" data-draw="proto-timer" data-source="protocol">—</div>
 <div class="bu-binnen-corr" id="bu-binnen-corr" data-draw="binnen-corr" data-source="protocol"></div>
-<div class="bu-row bu-when-einde"><button type="button" class="bu-btn pri" data-archief>Bekijk in Archief</button><button type="button" class="bu-btn" data-goto="bu-csv-kaart">Exporteer CSV</button><button type="button" class="bu-btn ghost" id="bu-nieuw-nu" data-goto="bu-einde-kaart">Nieuwe wedstrijd</button></div>
+<div class="bu-row bu-when-einde"><button type="button" class="bu-btn pri" data-archief>Bekijk in Archief</button><button type="button" class="bu-btn" data-goto="bu-csv-kaart">Exporteer als spreadsheet (CSV)</button><button type="button" class="bu-btn ghost" id="bu-nieuw-nu" data-goto="bu-einde-kaart">Nieuwe wedstrijd</button></div>
 </div>
 
 <section class="bu-card bu-when-voor" id="bu-voorb" data-draw="voorbereiding" data-source="instellingen voorraad archief producten eigenproducten keuzes barcodes" aria-label="Voorbereiding" hidden></section>
@@ -788,7 +787,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <p class="bu-msg bu-wa" id="bu-caf-plan" hidden></p>
 <p class="bu-msg bu-cafwarn" id="bu-caf-vroeg" hidden>Let op: dit gaat over de afgesproken hoeveelheid cafeïne (100 mg per 3 uur of 498 mg per etmaal). Je kunt het toch geven en bevestigen, alleen na overleg met de crewbaas.</p>
 <div class="bu-cafbtns">
-<button type="button" class="bu-btn warn" id="bu-caf-add">+100 mg gel <small style="color:#fed7aa">PF 30 Caffeine</small></button>
+<button type="button" class="bu-btn warn" id="bu-caf-add">+100 mg gel <small style="color:#fed7aa">Precision Fuel 30 Caffeine</small></button>
 <button type="button" class="bu-btn danger" id="bu-caf-ok" hidden>Overleg gedaan: bevestig +100 mg</button>
 <button type="button" class="bu-btn warn" id="bu-cola-add">+50 mg cola <small style="color:#fed7aa">500 ml</small></button>
 <button type="button" class="bu-btn danger" id="bu-cola-ok" hidden>Overleg gedaan: bevestig +50 mg cola</button>
@@ -830,7 +829,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <button type="button" role="tab" data-rseg="tab-archief" aria-selected="false">Archief</button>
 </div>
 <div class="bu-card" id="logtabel">
-<div class="bu-card-h"><h2>Rondes</h2><span class="bu-muted">tik om te bewerken</span></div>
+<div class="bu-card-h"><h2>Rondes</h2><span class="bu-muted" id="bu-rondes-hint" hidden>Tik op een ronde om te wijzigen</span></div>
 <div class="bu-rlist" data-draw="logtabel" data-source="log" data-row-key="ronde"></div>
 </div>
 <div class="bu-card" id="stats-rondes">
@@ -840,7 +839,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-tile"><div class="k">Gem. rondetijd</div><div class="v" data-draw="stat" data-source="stats" data-field="gemTijd" data-row="0">—</div></div>
 <div class="bu-tile"><div class="k">Gem. laatste 3</div><div class="v" data-draw="stat" data-source="stats" data-field="gemLaatste3" data-row="0">—</div></div>
 <div class="bu-tile"><div class="k">Kleinste buffer</div><div class="v" data-draw="stat" data-source="stats" data-field="kleinsteBuffer" data-row="0">—</div></div>
-<div class="bu-tile"><div class="k">KH per ronde (g)</div><div class="v" data-draw="stat" data-source="log keuzes instellingen" data-field="khOp" data-row="0">—</div></div>
+<div class="bu-tile"><div class="k">Koolhydraten per ronde (g)</div><div class="v" data-draw="stat" data-source="log keuzes instellingen" data-field="khOp" data-row="0">—</div></div>
 <div class="bu-tile"><div class="k">Vocht per ronde (ml)</div><div class="v" data-draw="stat" data-source="log keuzes instellingen" data-field="mlOp" data-row="0">—</div></div>
 </div>
 <details class="bu-more">
@@ -857,7 +856,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-tile"><div class="k">Gem. energie</div><div class="v" data-draw="stat" data-source="stats" data-field="energieGem" data-row="0">—</div><div class="s">1 leeg – 3 goed</div></div>
 <div class="bu-tile"><div class="k">Gem. slaperig</div><div class="v" data-draw="stat" data-source="stats" data-field="slaperigGem" data-row="0">—</div><div class="s">1 wakker – 3 erg</div></div>
 </div>
-<p class="bu-muted" style="margin-top:8px">Alles komt uit de rondelog. KH en vocht: wat echt op ging (gemiddeld over de rondes waar alles is afgevinkt). Afstand: 6,706 km per ronde. Buffer: tijd over tot de volgende start.</p>
+<p class="bu-muted" style="margin-top:8px">Alles komt uit de rondelog. Koolhydraten en vocht: wat echt op ging (gemiddeld over de rondes waar alles is afgevinkt). Afstand: 6,706 km per ronde. Buffer: tijd over tot de volgende start.</p>
 </details>
 </div>
 <p class="bu-muted bu-card" id="bu-graf-leeg">Grafieken verschijnen vanaf 2 gelogde rondes.</p>
@@ -997,7 +996,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <section class="bu-card" id="bu-csv-kaart">
 <div class="bu-card-h"><h2>Rondelog</h2></div>
 <p class="bu-muted">Alle rondes als bestand, voor een spreadsheet of als extra backup.</p>
-<div class="bu-row"><button type="button" class="bu-btn" id="bu-csv">Exporteer CSV</button></div>
+<div class="bu-row"><button type="button" class="bu-btn" id="bu-csv">Exporteer als spreadsheet (CSV)</button></div>
 <textarea class="bu-in" id="bu-csv-fallback" rows="6" hidden aria-label="CSV om te kopiëren" style="margin-top:8px"></textarea>
 </section>
 <section class="bu-card" id="crew">
@@ -1087,7 +1086,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-nieuw" id="bu-nieuw-p" hidden>
 <h3>Nieuwe wedstrijd</h3>
 <p class="bu-msg bu-wa" id="bu-nieuw-wat"></p>
-<div class="bu-row"><button type="button" class="bu-btn" id="bu-nieuw-csv">Exporteer eerst CSV</button></div>
+<div class="bu-row"><button type="button" class="bu-btn" id="bu-nieuw-csv">Exporteer eerst als spreadsheet (CSV)</button></div>
 <label class="t bu-muted" for="bu-nieuw-start">Start ronde 1 van de nieuwe wedstrijd</label>
 <div class="bu-row"><input class="bu-in" id="bu-nieuw-start" type="datetime-local" style="flex:1 1 200px;width:auto"></div>
 <div class="bu-row"><label class="bu-togglechip"><input type="checkbox" id="bu-nieuw-geen">Nog geen starttijd: geen wedstrijd plannen</label></div>

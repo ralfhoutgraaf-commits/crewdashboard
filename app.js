@@ -164,11 +164,20 @@ const $ = (s) => document.querySelectorAll(s);
 const on = (s, ev, fn) => $(s).forEach((e) => e.addEventListener(ev, fn));
 const form = document.getElementById('bu-logform');
 let saveT = null;
+/* Afkortingen in productnamen voluit tonen, zodat een slaperige crew niet hoeft te puzzelen.
+   Alleen voor wat op het scherm staat: opgeslagen namen (plan, voorraad, schema) blijven zoals ze zijn. */
+const VOLUIT = [
+  [/\bCE \+ 1 portie CO\b/g, 'Carb & Electrolyte + 1 portie Carb Only'],
+  [/\bPF (?=30\b|Carb\b|Electrolyte\b)/g, 'Precision Fuel ']
+];
+function leesbaar(t) { t = String(t); for (const [re, v] of VOLUIT) t = t.replace(re, v); return t; }
+BU.leesbaar = leesbaar;
+const tn = (t) => document.createTextNode(leesbaar(t));
 function mk(tag, cls, text, attrs) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = leesbaar(text);
+  if (attrs) for (const k in attrs) e.setAttribute(k, k === 'aria-label' || k === 'title' ? leesbaar(attrs[k]) : attrs[k]);
   return e;
 }
 function chip(bak) { const c = mk('span', 'bu-chip', 'bak ' + bak); c.style.background = BAKKLEUR[bak] || '#64748b'; return c; }
@@ -197,7 +206,7 @@ BU.doel = function (n) {
   if (w) { leesDoelRij(w, d); d.vanaf = +w.vanaf; d.naam = w.naam || ''; }
   return d;
 };
-BU.doelKort = (d = BU.doel()) => d.khMin + '–' + d.khMax + ' g KH, ' + d.naMin + '–' + d.naMax + ' mg Na, ' + d.vMin + '–' + d.vMax + ' ml, ' + d.kcalMin + '–' + d.kcalMax + ' kcal';
+BU.doelKort = (d = BU.doel()) => d.khMin + '–' + d.khMax + ' g koolhydraten, ' + d.naMin + '–' + d.naMax + ' mg natrium, ' + d.vMin + '–' + d.vMax + ' ml, ' + d.kcalMin + '–' + d.kcalMax + ' kcal';
 BU.doelLang = (d = BU.doel()) => d.khMin + ' tot ' + d.khMax + ' g koolhydraten, ' + d.naMin + ' tot ' + d.naMax + ' mg natrium, ' + d.vMin + ' tot ' + d.vMax + ' ml vocht en ' + d.kcalMin + ' tot ' + d.kcalMax + ' kcal';
 /* Hoe ver een combinatie van het midden van het doel zit (lager = beter) */
 BU.doelScore = function (o, d = BU.doel()) {
@@ -264,10 +273,10 @@ function kLine(icon, text, cls, onClick) {
   if (onClick) e.addEventListener('click', onClick);
   return e;
 }
-/* Aftellen als tekst: "3 d 4 u", "2 u 15 min" of "45:12" */
+/* Aftellen als tekst: "3 dagen 4 uur", "2 uur 15 min" of "45:12" */
 BU.aftelTekst = function (ms) {
-  if (ms >= 86400000) return Math.floor(ms / 86400000) + ' d ' + Math.floor((ms % 86400000) / 3600000) + ' u';
-  if (ms >= 6000000) return Math.floor(ms / 3600000) + ' u ' + Math.floor((ms % 3600000) / 60000) + ' min';
+  if (ms >= 86400000) { const d = Math.floor(ms / 86400000); return d + (d === 1 ? ' dag ' : ' dagen ') + Math.floor((ms % 86400000) / 3600000) + ' uur'; }
+  if (ms >= 6000000) return Math.floor(ms / 3600000) + ' uur ' + Math.floor((ms % 3600000) / 60000) + ' min';
   return mmss(ms);
 };
 
@@ -325,8 +334,9 @@ dash.draw('nu-aftel', {
       const e = BU.einde();
       /* Beëindigd: de kop is leeg, alsof er geen wedstrijd is (de gegevens staan bij Rondes en Archief) */
       const geen = !e && BU.geen();
-      const t = e || geen ? '–' : BU.aftelTekst(ms);
-      const l = e || geen ? 'geen start' : 'start R' + (n + 1) + ' · ' + hm(nextD);
+      /* De kop is smal: meer dan een dag alleen de dagen, en zonder rondenummer: dat staat er links al naast */
+      const t = e || geen ? '–' : ms >= 86400000 ? BU.aftelTekst(ms).replace(/ \d+ uur$/, '') : BU.aftelTekst(ms);
+      const l = e || geen ? 'geen start' : 'start ' + hm(nextD);
       if (tv.textContent !== t) tv.textContent = t;
       const lang = t.length > 5 ? '1' : '';
       if ((el.dataset.lang || '') !== lang) el.dataset.lang = lang;
@@ -485,7 +495,7 @@ BU.leesDoel = function (prefix) {
   if (!document.getElementById(prefix + 'kcal-min')) { d.kcalMin = DOEL_STD.kcalMin; d.kcalMax = DOEL_STD.kcalMax; }
   if (Object.values(d).some((x) => !isFinite(x) || x < 0)) return {fout: 'Vul alle getallen in (0 of meer).'};
   if (d.khMin > d.khMax || d.naMin > d.naMax || d.vMin > d.vMax || d.kcalMin > d.kcalMax) return {fout: 'Het eerste getal mag niet groter zijn dan het tweede.'};
-  if (d.khMax > 200 || d.naMax > 3000 || d.vMax > 3000 || d.kcalMax > 1500) return {fout: 'Dat is erg veel voor één ronde (max 200 g KH, 3000 mg natrium, 3000 ml en 1500 kcal). Klopt het getal?'};
+  if (d.khMax > 200 || d.naMax > 3000 || d.vMax > 3000 || d.kcalMax > 1500) return {fout: 'Dat is erg veel voor één ronde (het maximum is 200 g koolhydraten, 3000 mg natrium, 3000 ml en 1500 kcal). Klopt het getal?'};
   for (const k of Object.keys(d)) d[k] = Math.round(d[k]);
   return {doel: d};
 };
@@ -896,14 +906,14 @@ BU.verwachtFase = function (n, nowMs, bron) {
 function vwBasis(v) {
   if (v.schatting) return 'schatting ' + mmss(v.mediaanSec * 1000) + ' (nog geen rondetijden)';
   const r = v.rondes; const opeen = r.every((x, i) => i === 0 || x === r[i - 1] + 1);
-  const rs = r.length === 1 ? 'R' + r[0] : opeen ? 'R' + r[0] + '–R' + r[r.length - 1] : r.map((x) => 'R' + x).join(', ');
-  return (v.n === 1 ? 'rondetijd ' : 'mediaan ') + mmss(v.mediaanSec * 1000) + ' van ' + rs;
+  const rs = r.length === 1 ? 'ronde ' + r[0] : opeen ? 'ronde ' + r[0] + ' tot ' + r[r.length - 1] : 'rondes ' + r.join(', ');
+  return (v.n === 1 ? 'rondetijd ' : 'middelste rondetijd ') + mmss(v.mediaanSec * 1000) + ' van ' + rs;
 }
 function vwOver(ms) {
   if (ms >= 0) { const m = Math.round(ms / MIN); return m < 1 ? 'zo binnen' : 'over ' + m + ' min'; }
   const m = Math.floor(-ms / MIN); return m < 1 ? 'nu' : m + ' min later dan verwacht';
 }
-const metSpaties = (nodes) => nodes.flatMap((x, i) => (i ? [document.createTextNode(' '), x] : [x]));
+const metSpaties = (nodes) => nodes.flatMap((x, i) => (i ? [tn(' '), x] : [x]));
 function tekenVerwacht(el) {
   const st = BU.gestopt() ? {fase: 'geen'} : BU.verwachtFase(BU.cur(), BU.now());
   let key = st.fase, parts = null;
@@ -961,7 +971,7 @@ BU.nuFase = function (now) {
   return BU.isBinnen(n) ? 'binnen' : 'onderweg';
 };
 function zetData(el, k, v) { if ((el.dataset[k] || '') !== v) el.dataset[k] = v; }
-function zetTekst(el, t) { if (el && el.textContent !== t) el.textContent = t; }
+function zetTekst(el, t) { t = leesbaar(t); if (el && el.textContent !== t) el.textContent = t; }
 /* Grote knop onderin: "Loper is binnen", daarna de status. Nog eens tikken = tijd aanpassen (nooit stil overschrijven). */
 function binnenKnop(n) {
   const bin = n >= 1 ? BU.binnenOm(n) : null;
@@ -970,8 +980,8 @@ function binnenKnop(n) {
     if (b.dataset.key === key) return;
     b.dataset.key = key; b.disabled = n < 1;
     b.classList.toggle('is-binnen', !!bin);
-    if (bin) b.replaceChildren(document.createTextNode('✓ Binnen ' + hms(bin)), mk('small', null, 'Tijd aanpassen'));
-    else b.replaceChildren(document.createTextNode('Loper is binnen'));
+    if (bin) b.replaceChildren(tn('✓ Binnen ' + hms(bin)), mk('small', null, 'Tijd aanpassen'));
+    else b.replaceChildren(tn('Loper is binnen'));
     b.setAttribute('aria-label', bin ? 'Binnen om ' + hms(bin) + '. Tik om de tijd aan te passen.' : 'Loper is binnen');
   });
 }
@@ -1096,7 +1106,7 @@ dash.draw('klaar', (el) => {
     const a = BU.afboek && BU.afboek.n === n ? BU.afboek : null;
     if (a) {
       const vrSt = a.stappen.length - (a.caf ? a.stappen.filter((x) => /cafeine/.test(x.path)).length : 0);
-      const m = mk('div', 'bu-msg bu-ok'); m.append(document.createTextNode('✓ Gegeven' + (vrSt ? ', van de voorraad gehaald' : '') + (a.caf ? ', ' + a.caf + ' mg cafeïne geteld' : '') + '. '));
+      const m = mk('div', 'bu-msg bu-ok'); m.append(tn('✓ Gegeven' + (vrSt ? ', van de voorraad gehaald' : '') + (a.caf ? ', ' + a.caf + ' mg cafeïne geteld' : '') + '. '));
       if (a.stappen.length) { const u = mk('button', 'bu-linkbtn', 'Ongedaan maken', {type: 'button'}); u.addEventListener('click', afboekTerug); m.append(u); }
       box.append(m);
       if (a.mis.length) box.append(mk('p', 'bu-wa', 'Niet (genoeg) op voorraad: ' + a.mis.join(', ') + '.'));
@@ -1306,7 +1316,7 @@ function tekenLoper(el) {
   el.dataset.key = key;
   const parts = [mk('div', 'bu-lo-r', 'Ronde ' + nx), mk('div', 'bu-lo-t' + (rem <= 3 * MIN ? ' f3' : rem <= 5 * MIN ? ' f5' : ''), t), mk('div', 'bu-lo-s', 'start ' + hm(BU.roundStart(nx)))];
   const mee = [fles, greep].filter(Boolean).join(' + ');
-  if (mee) { const m = mk('div', 'bu-lo-mee'); m.append(mk('small', null, 'Mee de ronde in'), document.createTextNode(mee)); parts.push(m); }
+  if (mee) { const m = mk('div', 'bu-lo-mee'); m.append(mk('small', null, 'Mee de ronde in'), tn(mee)); parts.push(m); }
   if (lamp) parts.push(mk('div', 'bu-lo-lamp', 'Lamp mee'));
   if (w) parts.push(mk('div', 'bu-lo-w' + (wc ? ' ' + wc : ''), w));
   parts.push(mk('div', 'bu-lo-x', 'Tik om te sluiten'));
@@ -1338,8 +1348,8 @@ dash.draw('caf', (el) => {
   /* Eén statusregel; de details (volgende gel, wat er gegeven is) eronder in klein */
   const box = mk('div');
   const regel = mk('p', 'bu-cafregel');
-  regel.append(mk('b', mg >= KAF_MAX ? 'bu-ba' : (mg + 100 > KAF_MAX ? 'bu-wa' : ''), mg + ' / ' + KAF_MAX + ' mg'), document.createTextNode(' vandaag (etmaal ' + e + ') · '),
-    mk('b', used3 >= CAF_3U ? 'bu-wa' : '', used3 + ' / ' + CAF_3U + ' mg'), document.createTextNode(' laatste 3 uur'));
+  regel.append(mk('b', mg >= KAF_MAX ? 'bu-ba' : (mg + 100 > KAF_MAX ? 'bu-wa' : ''), mg + ' / ' + KAF_MAX + ' mg'), tn(' vandaag (etmaal ' + e + ') · '),
+    mk('b', used3 >= CAF_3U ? 'bu-wa' : '', used3 + ' / ' + CAF_3U + ' mg'), tn(' laatste 3 uur'));
   box.append(regel);
   const bar = mk('div', 'bu-bar'); const i = mk('i'); i.style.width = Math.min(100, mg / KAF_MAX * 100) + '%'; i.style.background = mg >= KAF_MAX ? 'var(--bad)' : (mg + 100 > KAF_MAX ? 'var(--warn)' : 'var(--acc)'); bar.append(i); box.append(bar);
   if (mg >= KAF_MAX) box.append(mk('p', 'bu-ba', 'Limiet bereikt. Geen cafeïne meer dit etmaal.'));
@@ -1383,8 +1393,8 @@ function rondeKaart(r) {
   const s2 = mk('span', 'bu-rk-s');
   if (!op) s2.append(mk('span', 'bu-rk-leeg', 'Eten en drinken nog afvinken'));
   else if (op.kh < 1 && op.ml < 1) s2.append(mk('span', 'bu-ba', 'Niets gegeten of gedronken'));
-  else s2.append(document.createTextNode('Binnen: ' + Math.round(op.kh) + ' g KH · ' + Math.round(op.ml) + ' ml'));
-  if (r.opmerking) s2.append(document.createTextNode(' · ' + r.opmerking));
+  else s2.append(tn('Binnen: ' + Math.round(op.kh) + ' g koolhydraten · ' + Math.round(op.ml) + ' ml'));
+  if (r.opmerking) s2.append(tn(' · ' + r.opmerking));
   b.append(s2);
   b.addEventListener('click', () => BU.fillForm(r));
   return b;
@@ -1393,6 +1403,7 @@ dash.draw('logtabel', (el) => {
   const d = dash.data('log');
   if (d.status === 'error') { el.replaceChildren(mk('p', 'bu-ba', 'Rondelog kon niet laden.')); return; }
   const rows = BU.logRows();
+  const hint = document.getElementById('bu-rondes-hint'); if (hint) hint.hidden = !rows.length;
   if (!rows.length) { el.replaceChildren(mk('p', 'bu-muted', d.status === 'ok' ? 'Nog niets gelogd. Na "Loper is binnen" log je de ronde op Nu.' : '—')); return; }
   el.replaceChildren(...rows.slice().reverse().map(rondeKaart));
 });
@@ -2640,13 +2651,13 @@ BU.kcal = function (p) {
 const kcalTekst = (k, q) => (k && k.kcal > 0 ? (k.schat ? '≈' : '') + Math.round(k.kcal * (q || 1)) + ' kcal' : '');
 BU.khna = function (p, q) {
   q = q || 1;
-  const d = [leeg(p.kh) ? '' : getal(+p.kh * q) + ' g KH', leeg(p.na) ? '' : Math.round(+p.na * q) + ' mg Na', kcalTekst(BU.kcal(p), q)].filter(Boolean);
+  const d = [leeg(p.kh) ? '' : getal(+p.kh * q) + ' g koolhydraten', leeg(p.na) ? '' : Math.round(+p.na * q) + ' mg natrium', kcalTekst(BU.kcal(p), q)].filter(Boolean);
   return d.length ? d.join(' · ') : '';
 };
 BU.prodRegel = function (p) {
   if (!p) return '';
   const kn = BU.khna(p);
-  if (!kn) return p.portie || (p.eigen ? 'KH en natrium onbekend' : '');
+  if (!kn) return p.portie || (p.eigen ? 'koolhydraten en natrium onbekend' : '');
   return (p.portie ? p.portie + ': ' : '') + kn;
 };
 /* Voorraad (in porties: de portie van het product, zoals in de planning: 1 gel, 1 Mars mini, 15 g jam).
@@ -2854,7 +2865,7 @@ function scBakUi() {
     if (SC.vast) {
       const vrij = mk('button', 'bu-linkbtn', 'Zelf kiezen', {type: 'button'});
       vrij.addEventListener('click', () => { SC.vast = ''; scBakUi(); });
-      bn.replaceChildren(chip(SC.vast), document.createTextNode(' Alles gaat naar ' + (BU.binName(SC.vast) || 'bak ' + SC.vast) + '. '), vrij);
+      bn.replaceChildren(chip(SC.vast), tn(' Alles gaat naar ' + (BU.binName(SC.vast) || 'bak ' + SC.vast) + '. '), vrij);
     } else zetTekst(bn, SC.mode === 'in' ? 'Scan een product. De app kiest de bak; je kunt hem altijd wijzigen.' : 'Alleen voor weggooien of kapot. Wat je geeft, gaat al vanzelf van de voorraad af.');
   }
   const h = scEl('bu-scan-inh-h'); const lb = SC.bak || SC.vast;
@@ -3184,7 +3195,7 @@ const nuTekst = (p, n) => { const pt = BU.pakTekst(p.product, n); return 'nu ' +
 function toonIn(p, bak, info, per) {
   per = per || BU.portiesPer(SC.code);
   const n = BU.aantalIn(bak, p.product); const code = SC.code;
-  const sub = [chip(bak), document.createTextNode('in ' + (BU.binName(bak) || 'bak ' + bak) + ' · '), mk('b', null, nuTekst(p, n))];
+  const sub = [chip(bak), tn('in ' + (BU.binName(bak) || 'bak ' + bak) + ' · '), mk('b', null, nuTekst(p, n))];
   const extra = [];
   if (info) extra.push(mk('div', 'bu-muted', info));
   const acts = mk('div', 'bu-scan-acts');
@@ -3209,7 +3220,7 @@ function toonIn(p, bak, info, per) {
 }
 function toonUit(p, bak, info, elders) {
   const n = BU.aantalIn(bak, p.product);
-  const sub = [chip(bak), document.createTextNode('uit ' + (BU.binName(bak) || 'bak ' + bak) + ' · '), mk('b', null, n ? 'nog ' + getal(n) : 'nu op')];
+  const sub = [chip(bak), tn('uit ' + (BU.binName(bak) || 'bak ' + bak) + ' · '), mk('b', null, n ? 'nog ' + getal(n) : 'nu op')];
   const extra = [];
   if (elders) extra.push(mk('div', 'bu-wa', 'Zat niet in de gekozen bak, wel in bak ' + bak + '.'));
   if (info) extra.push(mk('div', 'bu-muted', info));
@@ -3251,7 +3262,7 @@ function productZoeker(q0, kies, opNieuw) {
   const teken = () => {
     const q = zoekNorm(zoek.value).trim();
     let ps;
-    if (q) { ps = BU.alleProd().filter((p) => q.split(/\s+/).every((t) => zoekNorm([p.product, p.zoekwoorden, p.portie, BU.binName(p.bak)].join(' ')).includes(t))); ps.sort((a, b) => (zoekNorm(b.product).startsWith(q) ? 1 : 0) - (zoekNorm(a.product).startsWith(q) ? 1 : 0)); }
+    if (q) { ps = BU.alleProd().filter((p) => q.split(/\s+/).every((t) => zoekNorm([p.product, leesbaar(p.product), p.zoekwoorden, p.portie, BU.binName(p.bak)].join(' ')).includes(t))); ps.sort((a, b) => (zoekNorm(b.product).startsWith(q) ? 1 : 0) - (zoekNorm(a.product).startsWith(q) ? 1 : 0)); }
     else ps = BU.nogNietIngescand();
     zetTekst(lh, q ? 'Gevonden' : 'Gepland, nog niet ingescand'); lh.hidden = !q && !ps.length;
     lijst.replaceChildren(...(ps.length ? ps.slice(0, 12).map((p) => pickBtn(p, kies)) : q ? [mk('p', 'bu-muted', 'Niets gevonden. Maak een nieuw product.')] : []));
@@ -3324,7 +3335,7 @@ function onbekend(code) {
   const acts = mk('div', 'bu-scan-acts'); acts.append(annuleer);
   const tekenOff = () => {
     if (pend.zoekt) offP.textContent = 'Opzoeken in Open Food Facts…';
-    else if (pend.off) offP.textContent = 'Open Food Facts: ' + pend.off.naam + (pend.off.kh != null || pend.off.na != null || pend.off.kcal != null ? ' · ' + [pend.off.kh != null ? getal(pend.off.kh) + ' g KH' : '', pend.off.na != null ? pend.off.na + ' mg Na' : '', pend.off.kcal != null ? pend.off.kcal + ' kcal' : ''].filter(Boolean).join(' · ') + ' ' + pend.off.basis : '');
+    else if (pend.off) offP.textContent = 'Open Food Facts: ' + pend.off.naam + (pend.off.kh != null || pend.off.na != null || pend.off.kcal != null ? ' · ' + [pend.off.kh != null ? getal(pend.off.kh) + ' g koolhydraten' : '', pend.off.na != null ? pend.off.na + ' mg natrium' : '', pend.off.kcal != null ? pend.off.kcal + ' kcal' : ''].filter(Boolean).join(' · ') + ' ' + pend.off.basis : '');
     else offP.textContent = 'Niet gevonden in Open Food Facts. Kies het product, of maak een nieuw product en typ de waarden van het etiket over.';
     offP.hidden = !offP.textContent;
     const sug = pend.off ? lijktOp(pend.off.naam) : [];
@@ -3554,10 +3565,10 @@ function tekenPlannen() { ['klaar', 'alternatieven', 'geven', 'standaard', 'nodi
 /* Totaal van alle vier lijstjes samen tegen het doel (drinken in de tent telt mee) */
 function planTotaalEl(items, n) {
   const t = BU.planTotaal(items); const box = mk('div', 'bu-pl-tot'); const d = BU.doel(n);
-  const a = mk('span'); a.append(mk('b', khClass(t.kh, d), getal(Math.round(t.kh)) + (t.onb ? '+' : '')), document.createTextNode(' g KH'));
-  const b = mk('span'); b.append(mk('b', naClass(t.na, d), String(Math.round(t.na))), document.createTextNode(' mg Na'));
-  const c = mk('span'); c.append(mk('b', mlClass(t.ml, d), String(Math.round(t.ml))), document.createTextNode(' ml'));
-  const e = mk('span'); e.append(mk('b', kcalClass(t.kcal, d), String(Math.round(t.kcal)) + (t.onb ? '+' : '')), document.createTextNode(' kcal'));
+  const a = mk('span'); a.append(mk('b', khClass(t.kh, d), getal(Math.round(t.kh)) + (t.onb ? '+' : '')), tn(' g koolhydraten'));
+  const b = mk('span'); b.append(mk('b', naClass(t.na, d), String(Math.round(t.na))), tn(' mg natrium'));
+  const c = mk('span'); c.append(mk('b', mlClass(t.ml, d), String(Math.round(t.ml))), tn(' ml'));
+  const e = mk('span'); e.append(mk('b', kcalClass(t.kcal, d), String(Math.round(t.kcal)) + (t.onb ? '+' : '')), tn(' kcal'));
   box.append(a, b, c, e, mk('span', 'bu-kdoel', 'doel ' + BU.doelKort(d) + (d.vanaf ? ' (' + (d.naam ? d.naam.toLowerCase() + ', ' : '') + 'vanaf ronde ' + d.vanaf + ')' : '')));
   const uit = [box];
   if (t.onb) uit.push(mk('p', 'bu-muted', t.onb === 1 ? '1 product zonder koolhydraten of natrium: niet meegeteld.' : t.onb + ' producten zonder koolhydraten of natrium: niet meegeteld.'));
@@ -3568,11 +3579,11 @@ function planTotaalEl(items, n) {
 function blokTotaalEl(items, n, drink) {
   const t = BU.planTotaal(items); const d = BU.doel(n);
   const box = mk('div', 'bu-pl-tot bu-blok-tot');
-  const a = mk('span'); a.append(mk('b', null, getal(Math.round(t.kh)) + (t.onb ? '+' : '')), document.createTextNode(' g KH'));
-  const b = mk('span'); b.append(mk('b', null, String(Math.round(t.na))), document.createTextNode(' mg Na'));
+  const a = mk('span'); a.append(mk('b', null, getal(Math.round(t.kh)) + (t.onb ? '+' : '')), tn(' g koolhydraten'));
+  const b = mk('span'); b.append(mk('b', null, String(Math.round(t.na))), tn(' mg natrium'));
   box.append(a, b);
-  if (drink) { const c = mk('span'); c.append(mk('b', mlClass(t.ml, d), String(Math.round(t.ml))), document.createTextNode(' ml')); box.append(c); box.append(mk('span', 'bu-kdoel', 'vocht doel ' + d.vMin + ' tot ' + d.vMax + ' ml')); }
-  else { const e = mk('span'); e.append(mk('b', null, String(Math.round(t.kcal)) + (t.onb ? '+' : '')), document.createTextNode(' kcal')); box.append(e); }
+  if (drink) { const c = mk('span'); c.append(mk('b', mlClass(t.ml, d), String(Math.round(t.ml))), tn(' ml')); box.append(c); box.append(mk('span', 'bu-kdoel', 'vocht doel ' + d.vMin + ' tot ' + d.vMax + ' ml')); }
+  else { const e = mk('span'); e.append(mk('b', null, String(Math.round(t.kcal)) + (t.onb ? '+' : '')), tn(' kcal')); box.append(e); }
   return box;
 }
 /* Alleen lezen: wat er klaar moet staan, per lijstje */
@@ -3629,7 +3640,7 @@ function planEditor(doel) {
       const t = mk('div', 'bu-pled-t'); const h = mk('div');
       if (i.bak) h.append(chip(i.bak));
       h.append(mk('b', null, it.p)); t.append(h);
-      t.append(mk('div', 'bu-muted', [i.portie, i.kh == null ? 'KH onbekend' : getal(i.kh) + ' g KH', i.na == null ? '' : i.na + ' mg Na', !i.kcal ? '' : (i.kcalSchat ? '≈' : '') + i.kcal + ' kcal'].filter(Boolean).join(' · ')));
+      t.append(mk('div', 'bu-muted', [i.portie, i.kh == null ? 'koolhydraten onbekend' : getal(i.kh) + ' g koolhydraten', i.na == null ? '' : i.na + ' mg natrium', !i.kcal ? '' : (i.kcalSchat ? '≈' : '') + i.kcal + ' kcal'].filter(Boolean).join(' · ')));
       const st = mk('div', 'bu-step');
       const min = mk('button', 'bu-btn bu-stepb', '−', {type: 'button', 'aria-label': 'Minder ' + it.p});
       min.addEventListener('click', () => planWijzig(doel, (a) => { const x = a.find((y) => y.l === it.l && y.p === it.p); if (!x) return; if (x.a > 1) x.a--; else a.splice(a.indexOf(x), 1); }));
@@ -3650,7 +3661,6 @@ function planEditor(doel) {
     }
   }
   box.append(mk('h3', 'bu-sect', 'Totaal per ronde'), ...planTotaalEl(items, n), ...(isStd ? [] : tekortEl(items)));
-  if (!isStd) box.append(kopieerEl(n, items));
   if (!isStd && pl.eigen) {
     const back = mk('button', 'bu-linkbtn bu-terug', '↩ Terug naar de standaardronde', {type: 'button'});
     back.addEventListener('click', async () => { await BU.planTerug(n); tekenPlannen(); });
@@ -3669,7 +3679,7 @@ function planKiezer(doel, L) {
     const bron = kandidaten(L, ts.length > 0);
     const zicht = bron.filter((p) => {
       if (!ts.length) return true;
-      const hay = zoekNorm([p.product, p.portie, p.zoekwoorden, p.smaak, p.vorm, BU.binName(p.bak), 'bak ' + p.bak].join(' '));
+      const hay = zoekNorm([p.product, leesbaar(p.product), p.portie, p.zoekwoorden, p.smaak, p.vorm, BU.binName(p.bak), 'bak ' + p.bak].join(' '));
       return ts.every((t) => [t, t.replace(/(en|s)$/, '')].filter((x) => x.length >= 2).some((v) => hay.includes(v)));
     });
     /* Wie precies de naam zoekt, ziet dat product bovenaan */
@@ -3678,7 +3688,7 @@ function planKiezer(doel, L) {
     lijst.replaceChildren(...zicht.map((p) => {
       const b = mk('button', 'bu-plk-b', null, {type: 'button'});
       if (p.bak) b.append(chip(p.bak));
-      const t = mk('span', 'bu-plk-t'); t.append(mk('b', null, p.product), mk('small', 'bu-muted', [p.portie, BU.khna(p, 1)].filter(Boolean).join(': ') || 'KH en natrium onbekend'));
+      const t = mk('span', 'bu-plk-t'); t.append(mk('b', null, p.product), mk('small', 'bu-muted', [p.portie, BU.khna(p, 1)].filter(Boolean).join(': ') || 'koolhydraten en natrium onbekend'));
       if (BU.voorraadAan() && !p.drank) { const h = opVoorraad(p.product); t.append(mk('small', h ? 'bu-muted' : 'bu-wa', h ? getal(h) + ' op voorraad' : 'niet op voorraad')); }
       b.append(t, mk('span', 'bu-plk-plus', '＋'));
       b.addEventListener('click', () => BU.planVoegToe(doel, L.k, p.product, +p.perGreep > 1 ? +p.perGreep : 1));
@@ -3753,7 +3763,7 @@ function lijstRijen(n) {
   return [alles].concat(its.map((it) => {
     const L = LIJSTEN.find((x) => x.k === it.l);
     const row = mk('div', 'bu-snel-r', null, {role: 'group', 'aria-label': itemNaam(it)}); row.style.setProperty('--n', 3);
-    const lab = mk('span', 'bu-snel-l'); lab.append(document.createTextNode(itemNaam(it)), mk('small', 'bu-snel-ls', L.naam.toLowerCase()));
+    const lab = mk('span', 'bu-snel-l'); lab.append(tn(itemNaam(it)), mk('small', 'bu-snel-ls', L.naam.toLowerCase()));
     row.append(lab);
     for (const [val, txt, cls] of [['✓', 'op', 'ok'], ['½', 'half', 'warn'], ['✗', 'niet', 'bad']]) {
       const b = mk('button', 'bu-sb ' + cls, null, {type: 'button', 'aria-pressed': String(it.op === val), 'aria-label': itemNaam(it) + ': ' + txt});
@@ -3899,7 +3909,7 @@ dash.draw('nodig', (el) => {
     for (const p of namen) {
       const i = BU.prodInfo(p); const tr = mk('tr'); const td = mk('td');
       if (i && i.bak) td.append(chip(i.bak));
-      td.append(document.createTextNode(p));
+      td.append(tn(p));
       if (i && i.portie) td.append(mk('small', 'bu-muted', ' · ' + i.portie));
       const vl = BU.verloopTekst(p); if (vl) td.append(mk('small', 'bu-muted bu-nodig-vl', vl));
       const heb = opVoorraad(p); const n = metReserve(nodig[p]); const te = Math.max(0, Math.ceil(n - heb)); if (te) tekort++;
@@ -3921,25 +3931,6 @@ dash.draw('nodig', (el) => {
   }
   el.replaceChildren(box);
 });
-/* ---------- Plan van ronde n kopiëren naar de rondes erna ---------- */
-function kopieerEl(n, items) {
-  const d = mk('details', 'bu-more bu-kopie'); d.append(mk('summary', null, 'Zelfde plan voor meer rondes'));
-  const rij = mk('div', 'bu-row');
-  const inp = mk('input', 'bu-in', null, {type: 'number', min: String(n + 1), max: String(n + 100), step: '1', inputmode: 'numeric', 'aria-label': 'Tot en met ronde', style: 'flex:0 0 96px;width:96px'});
-  inp.value = String(n + 1);
-  const msg = mk('p', 'bu-muted', 'Zet dit plan ook op ronde ' + (n + 1) + ' tot en met de ronde die je kiest. Wat daar al stond, wordt vervangen.');
-  const b = knop('Kopiëren', 'pri', async () => {
-    const tot = parseInt(inp.value, 10);
-    if (!(tot > n) || tot > n + 100) { zetTekst(msg, 'Kies een ronde na ronde ' + n + '.'); msg.className = 'bu-wa'; return; }
-    let ok = true;
-    for (let m = n + 1; m <= tot; m++) if (!(await BU.planSave(m, items.map((x) => ({l: x.l, p: x.p, a: x.a}))))) ok = false;
-    zetTekst(msg, ok ? '✓ Gekopieerd naar ronde ' + (n + 1) + (tot > n + 1 ? ' tot en met ' + tot : '') + '.' : 'Niet alles kon opgeslagen worden.'); msg.className = ok ? 'bu-ok' : 'bu-ba';
-    tekenPlannen();
-  });
-  rij.append(mk('span', 'bu-muted', 'Ronde ' + (n + 1) + ' t/m'), inp, b);
-  d.append(msg, rij);
-  return d;
-}
 /* ---------- Doel aanpassen tijdens de wedstrijd (meer of minder zweten, warm of koud) ----------
    Snelkeuzes rekenen vanaf het basisdoel (Meer › Start). Opslaan geldt vanaf de gekozen ronde. */
 const DOEL_SNEL = [
@@ -4237,8 +4228,8 @@ BU.archAnalyse = function (row, andere) {
     else add('goed', 'Vocht: gemiddeld ' + Math.round(S.mlOp) + ' ml per ronde, doel gehaald.');
     const dkc = gem(V.map((x) => (x.doel.kcalMin != null ? x.doel.kcalMin : DOEL_STD.kcalMin)));
     add.ctx('issnKcal', V.length);
-    if (S.kcalOp < dkc) add('let', 'Calorieën: gemiddeld ' + Math.round(S.kcalOp) + ' kcal per ronde (dus per uur) binnen, onder het doel van ' + Math.round(dkc) + '. Het ISSN advies voor ultralopen is 150 tot 400 kcal per uur.');
-    else add('goed', 'Calorieën: gemiddeld ' + Math.round(S.kcalOp) + ' kcal per ronde (dus per uur) binnen. Het ISSN advies voor ultralopen is 150 tot 400 kcal per uur.');
+    if (S.kcalOp < dkc) add('let', 'Calorieën: gemiddeld ' + Math.round(S.kcalOp) + ' kcal per ronde (dus per uur) binnen, onder het doel van ' + Math.round(dkc) + '. Het advies van sportvoedingsorganisatie ISSN voor ultralopen is 150 tot 400 kcal per uur.');
+    else add('goed', 'Calorieën: gemiddeld ' + Math.round(S.kcalOp) + ' kcal per ronde (dus per uur) binnen. Het advies van sportvoedingsorganisatie ISSN voor ultralopen is 150 tot 400 kcal per uur.');
     add.ctx('issnNa', V.length);
     if (S.naOp < dn) add('let', 'Natrium: gemiddeld ' + Math.round(S.naOp) + ' mg per ronde, onder het doel van ' + Math.round(dn) + ' mg.');
   } else if (add.ctx('data', null) || true) add('info', 'Te weinig rondes waarin bij alles op, half of niet is ingevuld (' + V.length + '). Daardoor zegt de app weinig over wat er echt binnenkwam.');
@@ -4289,11 +4280,11 @@ BU.archAnalyse = function (row, andere) {
 
 /* Waar elke regel op steunt (getoond onder de regel en in Deel met Claude) */
 const ARCH_BRON = {
-  issnKh: 'Bron: ISSN position stand ultralopen (Tiller e.a. 2019): 30 tot 50 g koolhydraten per uur. Het doel zelf stel je in bij Meer › Voor de wedstrijd.',
-  issnVocht: 'Bron: ISSN ultralopen (2019): 450 tot 750 ml vocht per uur.',
-  issnNa: 'Bron: ISSN ultralopen (2019): natrium 500 tot 700 mg per liter drinken.',
-  issnKcal: 'Bron: ISSN ultralopen (2019): 150 tot 400 kcal per uur.',
-  issnCaf: 'Bron: ISSN ultralopen (2019): cafeïne vooral later in de race en bij slaaptekort, herhaald in kleine doses (1 tot 2 mg per kg).',
+  issnKh: 'Bron: sportvoedingsorganisatie ISSN, standpunt ultralopen (Tiller e.a. 2019): 30 tot 50 g koolhydraten per uur. Het doel zelf stel je in bij Meer › Voor de wedstrijd.',
+  issnVocht: 'Bron: sportvoedingsorganisatie ISSN, ultralopen (2019): 450 tot 750 ml vocht per uur.',
+  issnNa: 'Bron: sportvoedingsorganisatie ISSN, ultralopen (2019): natrium 500 tot 700 mg per liter drinken.',
+  issnKcal: 'Bron: sportvoedingsorganisatie ISSN, ultralopen (2019): 150 tot 400 kcal per uur.',
+  issnCaf: 'Bron: sportvoedingsorganisatie ISSN, ultralopen (2019): cafeïne vooral later in de race en bij slaaptekort, herhaald in kleine doses (1 tot 2 mg per kg).',
   plas: 'Bron: plaskleur als maat voor vocht (urinekleurkaart, Armstrong e.a. 1994). Grenzen in rondes zelf gekozen.',
   vlag: 'Veiligheid: staat op de lijst Rode vlag van de crew.',
   nap: 'Eigen rekenregel: 2 rondes ervoor tegen 2 erna. Zegt niet of het dóór de nap of cafeïne kwam.',
@@ -4393,7 +4384,7 @@ BU.archVoorClaude = function (row) {
     'Rondes gelopen: ' + S.rondes + ' (' + getal(S.km) + ' km)',
     'Doel per ronde bij de start: ' + BU.doelKort(dl),
     'Gemiddelde rondetijd: ' + mmssS(S.gem) + ' · overdag ' + mmssS(S.dag) + ' · \'s nachts ' + mmssS(S.nacht),
-    'Gemiddeld per ronde echt binnen (' + S.volledig + ' rondes volledig ingevuld): ' + (S.khOp == null ? '?' : Math.round(S.khOp) + ' g KH, ' + Math.round(S.naOp) + ' mg Na, ' + Math.round(S.mlOp) + ' ml, ' + Math.round(S.kcalOp) + ' kcal'),
+    'Gemiddeld per ronde echt binnen (' + S.volledig + ' rondes volledig ingevuld): ' + (S.khOp == null ? '?' : Math.round(S.khOp) + ' g koolhydraten, ' + Math.round(S.naOp) + ' mg natrium, ' + Math.round(S.mlOp) + ' ml, ' + Math.round(S.kcalOp) + ' kcal'),
     'Ter vergelijking, ISSN position stand ultralopen (Tiller e.a. 2019): 150 tot 400 kcal per uur, 30 tot 50 g koolhydraten per uur, 450 tot 750 ml vocht per uur, natrium 500 tot 700 mg per liter.',
     'Cafeïne totaal: ' + S.caf + ' mg',
     'Powernaps: ' + S.naps + ' (samen ' + S.napMin + ' min) · rondes met wegzakken of hallucineren: ' + S.wegzakken,
@@ -4428,7 +4419,7 @@ function archLijst() {
   box.append(mk('p', 'bu-muted', 'Elke beëindigde wedstrijd en elke simulatie van minstens ' + ARCH_SIM_MIN + ' rondes uit de testmodus wordt hier vanzelf bewaard. Tik er een aan om terug te kijken.'));
   const w = BU.archWeg;
   if (w && Date.now() < w.tot) {
-    const m = mk('p', 'bu-msg bu-ok', null, {role: 'status'}); m.append(document.createTextNode('✓ Verwijderd: ' + w.row.naam + '. '));
+    const m = mk('p', 'bu-msg bu-ok', null, {role: 'status'}); m.append(tn('✓ Verwijderd: ' + w.row.naam + '. '));
     const u = mk('button', 'bu-linkbtn', 'Ongedaan maken', {type: 'button'});
     u.addEventListener('click', async () => { BU.archWeg = null; await BU.restore(ARCH + '/' + w.id, w.row); dash.draw('archief'); });
     m.append(u); box.append(m);
@@ -4438,7 +4429,7 @@ function archLijst() {
   if (sims) {
     const lab = mk('label', 'bu-togglechip'); const cb = mk('input', null, null, {type: 'checkbox'}); cb.checked = toon;
     cb.addEventListener('change', () => { try { localStorage.setItem('bu-arch-sim', cb.checked ? 'ja' : 'nee'); } catch (e) {} dash.draw('archief'); });
-    lab.append(cb, document.createTextNode('Toon simulaties (' + sims + ')'));
+    lab.append(cb, tn('Toon simulaties (' + sims + ')'));
     const rw = mk('div', 'bu-row'); rw.style.marginTop = '8px'; rw.append(lab); box.append(rw);
   }
   const rows = toon ? alle : alle.filter((r) => r.soort !== 'simulatie');
@@ -4450,7 +4441,7 @@ function archLijst() {
     const t = mk('span', 'bu-arch-t'); t.append(mk('b', null, r.naam || 'Wedstrijd'));
     const ei = new Date(r.einde);
     const S = BU.archAnalyse(r).S;
-    t.append(mk('small', 'bu-muted', [(+r.rondes || 0) + (+r.rondes === 1 ? ' ronde' : ' rondes') + ' · ' + getal(+r.km || 0) + ' km', S.gem != null ? 'gem. ' + mmssS(S.gem) : '', isNaN(ei) ? '' : 'tot ' + dmy(ei) + ' ' + hm(ei)].filter(Boolean).join(' · ')));
+    t.append(mk('small', 'bu-muted', [(+r.rondes || 0) + (+r.rondes === 1 ? ' ronde' : ' rondes') + ' · ' + getal(+r.km || 0) + ' km', S.gem != null ? 'gemiddeld ' + mmssS(S.gem) : '', isNaN(ei) ? '' : 'tot ' + dmy(ei) + ' ' + hm(ei)].filter(Boolean).join(' · ')));
     b.append(t);
     if (r.soort === 'simulatie') b.append(mk('span', 'bu-kchip', 'simulatie'));
     if (r.samenvatting) b.append(mk('span', 'bu-kchip ok', 'samenvatting'));
@@ -4463,7 +4454,7 @@ function archLijst() {
   const verg = rows.filter((r) => BU.archAnalyse(r).S.gem != null).slice(0, 4);
   if (verg.length >= 2) {
     const c = mk('section', 'bu-card bu-arch-wide');
-    c.append(mk('h2', null, 'Naast elkaar'), mk('p', 'bu-muted', 'De laatste ' + verg.length + ' met rondetijden. Per ronde gemiddeld; KH, vocht en kcal is wat echt op ging.'));
+    c.append(mk('h2', null, 'Naast elkaar'), mk('p', 'bu-muted', 'De laatste ' + verg.length + ' met rondetijden. Per ronde gemiddeld; koolhydraten, vocht en kcal is wat echt op ging.'));
     const tbl = mk('table', 'bu-nodig bu-verg'); const th = mk('tr'); th.append(mk('th'));
     const kort = (r) => { const t = new Date(r.start); const b = new Date(r.bewaard); const d = r.soort === 'simulatie' && !isNaN(b) ? b : t;
       return (r.soort === 'simulatie' ? 'Sim ' : '') + (isNaN(d) ? '?' : pad(d.getDate(), 2) + '-' + pad(d.getMonth() + 1, 2)); };
@@ -4473,7 +4464,7 @@ function archLijst() {
     const r1 = (v) => (v == null || !isFinite(v) ? '–' : (Math.round(v * 10) / 10).toLocaleString('nl-NL'));
     const r0 = (v) => (v == null || !isFinite(v) ? '–' : Math.round(v).toLocaleString('nl-NL'));
     const RIJ = [['Rondes', (x) => String(x.rondes)], ['Rondetijd', (x) => mmssS(x.gem)], ['Rust', (x) => mmssS(x.gemRust)], ['Dag', (x) => mmssS(x.dag)], ['Nacht', (x) => mmssS(x.nacht)],
-      ['KH (g)', (x) => r0(x.khOp)], ['Vocht (ml)', (x) => r0(x.mlOp)], ['kcal', (x) => r0(x.kcalOp)], ['Cafeïne (mg)', (x) => r0(x.caf)],
+      ['Koolhydraten (g)', (x) => r0(x.khOp)], ['Vocht (ml)', (x) => r0(x.mlOp)], ['kcal', (x) => r0(x.kcalOp)], ['Cafeïne (mg)', (x) => r0(x.caf)],
       ['Maag (1 tot 3)', (x) => r1(x.maag)], ['Slaperig (1 tot 3)', (x) => r1(x.slaperig)], ['Powernaps', (x) => (x.naps ? x.naps + ' (' + r0(x.napMin) + ' min)' : '0')]];
     for (const [l, f] of RIJ) { const tr = mk('tr'); tr.append(mk('td', null, l)); for (const x of S) tr.append(mk('td', 'n', f(x))); tbl.append(tr); }
     const w = mk('div', 'bu-tablewrap'); w.append(tbl); c.append(w); uit.push(c);
@@ -4507,7 +4498,7 @@ function archDetail(row) {
     tegel('Kortste rust', S.kortRust != null ? mmssS(S.kortRust) : '–', S.traag ? 'na ronde ' + S.traag.r : ''),
     tegel('Overdag', mmssS(S.dag), 'gem. rondetijd 8 tot 20 uur'),
     tegel('\'s Nachts', mmssS(S.nacht), 'gem. rondetijd'),
-    tegel('KH per ronde', S.khOp == null ? '–' : Math.round(S.khOp) + ' g', 'echt binnen, ' + S.volledig + ' rondes'),
+    tegel('Koolhydraten per ronde', S.khOp == null ? '–' : Math.round(S.khOp) + ' g', 'echt binnen, ' + S.volledig + ' rondes'),
     tegel('Vocht per ronde', S.mlOp == null ? '–' : Math.round(S.mlOp) + ' ml', 'echt binnen'),
     tegel('Natrium per ronde', S.naOp == null ? '–' : Math.round(S.naOp) + ' mg', 'echt binnen'),
     tegel('Kcal per ronde', S.kcalOp == null ? '–' : String(Math.round(S.kcalOp)), 'echt binnen, advies 150 tot 400'),
@@ -4597,7 +4588,7 @@ function archDetail(row) {
     const l = x.log || {};
     const sc2 = ['maag', 'energie', 'slaperig'].filter((k) => +l[k] >= 1 && +l[k] <= 3).map((k) => k + ' ' + SCORE[k][+l[k] - 1]);
     r.append(mk('b', null, 'R' + x.r + ' · ' + hm(new Date(x.start)) + (archNacht(x) ? ' · nacht' : '')),
-      mk('span', 'bu-num', 'rondetijd ' + mmssS(x.tijd) + (x.tijd == null ? '' : ' · rust ' + mmssS(3600 - x.tijd)) + ' · KH ' + (x.op ? Math.round(x.op.kh) + ' van ' : '? van ') + Math.round(x.plan.kh) + ' g' + (x.op && x.op.kcal != null ? ' · ' + Math.round(x.op.kcal) + ' kcal' : '')));
+      mk('span', 'bu-num', 'rondetijd ' + mmssS(x.tijd) + (x.tijd == null ? '' : ' · rust ' + mmssS(3600 - x.tijd)) + ' · koolhydraten ' + (x.op ? Math.round(x.op.kh) + ' van ' : '? van ') + Math.round(x.plan.kh) + ' g' + (x.op && x.op.kcal != null ? ' · ' + Math.round(x.op.kcal) + ' kcal' : '')));
     if (x.items.length) r.append(mk('small', 'bu-muted', x.items.map((it) => itemNaam(it) + (it.op ? ' ' + it.op : '')).join(' · ')));
     const ov = sc2.concat([l.wegzakken === 'ja' ? 'WEGZAKKEN' : '', x.nap ? 'powernap ' + x.nap.min + ' min' : '', l.misselijk && l.misselijk !== 'nee' ? 'misselijk ' + l.misselijk : '', l.plas ? 'plas ' + l.plas + (l.plasKleur ? ' (' + l.plasKleur + ')' : '') : '', x.caf ? x.caf + ' mg cafeïne' : '', l.pijn ? 'pijn: ' + l.pijn : '', l.opmerking || '']).filter(Boolean);
     if (ov.length) r.append(mk('small', null, ov.join(' · ')));
@@ -4607,7 +4598,7 @@ function archDetail(row) {
   rd.append(rl); rc.append(rd);
   const fb2 = mk('textarea', 'bu-in', null, {rows: '6', 'aria-label': 'CSV om te kopiëren'}); fb2.hidden = true; fb2.style.marginTop = '8px';
   const er = mk('div', 'bu-row'); er.style.marginTop = '8px';
-  er.append(knop('Exporteer CSV', '', () => archBewaarBestand(bestandNaam(row, 'csv'), csvVan(archTabel(d)), fb2)));
+  er.append(knop('Exporteer als spreadsheet (CSV)', '', () => archBewaarBestand(bestandNaam(row, 'csv'), csvVan(archTabel(d)), fb2)));
   rc.append(er, fb2); uit.push(rc);
   /* Verwijderen */
   const vc = mk('section', 'bu-card');
@@ -4626,7 +4617,7 @@ function archDetail(row) {
   vr.append(vb, ja); vc.append(vr); uit.push(vc);
   return uit;
 }
-function legenda(a) { const l = mk('div', 'bu-legend'); for (const [c, t] of a) { const s2 = mk('span'); const i = mk('i'); i.style.background = c; s2.append(i, document.createTextNode(t)); l.append(s2); } return l; }
+function legenda(a) { const l = mk('div', 'bu-legend'); for (const [c, t] of a) { const s2 = mk('span'); const i = mk('i'); i.style.background = c; s2.append(i, tn(t)); l.append(s2); } return l; }
 dash.draw('archief', (el) => {
   const a = dash.data('archief');
   /* Niet tekenen terwijl iemand in het archief typt (crew delen of bijwerken zou het weghalen) */

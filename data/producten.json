@@ -143,7 +143,7 @@
   "nachtOk": true,
   "smaak": "zoet",
   "vorm": "vast",
-  "opmerking": "10 tabletjes = KH van 1 gel",
+  "opmerking": "10 tabletjes = evenveel koolhydraten als 1 gel",
   "zoekwoorden": "druivensuiker, dextrose, tablet, snoep, suiker, gel, snel, koolhydraten"
  },
  {
@@ -579,7 +579,7 @@
   "vanafRonde": 11,
   "dagOk": true,
   "nachtOk": true,
-  "opmerking": "KH ca.",
+  "opmerking": "koolhydraten geschat",
   "perGreep": 1,
   "smaak": "zoet",
   "vorm": "vast",
@@ -600,7 +600,7 @@
   "vanafRonde": 11,
   "dagOk": true,
   "nachtOk": true,
-  "opmerking": "KH ca.",
+  "opmerking": "koolhydraten geschat",
   "perGreep": 1,
   "smaak": "zoet",
   "vorm": "vast",
@@ -621,7 +621,7 @@
   "vanafRonde": 11,
   "dagOk": true,
   "nachtOk": true,
-  "opmerking": "KH ca.",
+  "opmerking": "koolhydraten geschat",
   "perGreep": 1,
   "smaak": "zoet",
   "vorm": "vast",
@@ -647,7 +647,7 @@
   "nachtOk": true,
   "smaak": "zoet",
   "vorm": "vast",
-  "opmerking": "KH ca.",
+  "opmerking": "koolhydraten geschat",
   "zoekwoorden": "fruit, fris, citrus, mandarijn, zoet, suiker"
  },
  {
