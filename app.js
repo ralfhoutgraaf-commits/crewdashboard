@@ -281,7 +281,7 @@ BU.aftelTekst = function (ms) {
 };
 
 /* ---------- Bovenbalk ---------- */
-function redrawAll() { ['bak-status', 'voorbereiding', 'aangepast', 'geven', 'standaard', 'nodig', 'pop', 'alternatieven', 'zoeker', 'doel-info', 'lamp-info', 'loc-info', 'caf', 'paklijst', 'bakken', 'proto-timer', 'nu-sub', 'klaar', 'snel', 'bijsturen', 'bijsturen-alle', 'logtabel', 'loper', 'einde-st'].forEach((d) => dash.draw(d)); syncPage(); }
+function redrawAll() { ['bak-status', 'voorbereiding', 'aangepast', 'geven', 'standaard', 'nodig', 'pop', 'alternatieven', 'zoeker', 'doel-info', 'lamp-info', 'loc-info', 'caf', 'med', 'paklijst', 'bakken', 'proto-timer', 'nu-sub', 'klaar', 'snel', 'bijsturen', 'bijsturen-alle', 'logtabel', 'loper', 'einde-st'].forEach((d) => dash.draw(d)); syncPage(); }
 dash.draw('nu-ronde', {
   mount(el) {
     const tick = () => {
@@ -1363,6 +1363,86 @@ dash.draw('caf', (el) => {
   el.replaceChildren(box);
 });
 
+/* ---------- Pijnstillers ----------
+   data/crew/medicijn {ronde, middel: 'paracetamol' | 'ibuprofen', mg, tijd (ISO)}. Grenzen uit de bijsluiter
+   (Nederlandse zelfzorg): paracetamol 1000 mg per keer, 4 uur ertussen, 3000 mg per 24 uur; ibuprofen 400 mg per keer,
+   6 uur ertussen (bijsluiter 4 tot 6), 1200 mg per 24 uur. Altijd te geven na bevestiging, net als cafeïne.
+   Giften binnen 30 minuten tellen als één keer. Ibuprofen krijgt altijd een waarschuwing (nieren, laag natrium). */
+const MED = {
+  paracetamol: {naam: 'Paracetamol', keer: 1000, tussen: 4 * H, dag: 3000},
+  ibuprofen: {naam: 'Ibuprofen', keer: 400, tussen: 6 * H, dag: 1200}
+};
+const MED_SAMEN = 30 * 60000;
+BU.medRows = function (middel) {
+  const g = dash.data('medicijn'); if (g.status !== 'ok') return [];
+  return g.data.filter((r) => telt(r, BU.sim) && (!middel || r.middel === middel) && !isNaN(new Date(r.tijd)))
+    .sort((a, b) => String(a.tijd).localeCompare(String(b.tijd)));
+};
+/* Stand op moment t: mg in de laatste 24 uur, de laatste keer (begin en mg) en vanaf wanneer weer mag */
+BU.medStand = function (middel, t) {
+  const m = MED[middel]; const rows = BU.medRows(middel).filter((r) => new Date(r.tijd).getTime() <= t);
+  const dag = rows.filter((r) => new Date(r.tijd).getTime() > t - 24 * H).reduce((s, r) => s + (+r.mg || 0), 0);
+  let keerStart = null, keerMg = 0, laatst = null;
+  for (const r of rows) {
+    const x = new Date(r.tijd).getTime();
+    if (laatst != null && x - laatst <= MED_SAMEN) keerMg += +r.mg || 0; else { keerStart = x; keerMg = +r.mg || 0; }
+    laatst = x;
+  }
+  /* Volgende keer: na de wachttijd, en pas als de kleinste gift (500 of 200 mg) binnen de 24 uur past */
+  const min = middel === 'ibuprofen' ? 200 : 500;
+  const in24 = rows.filter((r) => new Date(r.tijd).getTime() > t - 24 * H);
+  const basis = keerStart == null ? t : Math.max(t, keerStart + m.tussen);
+  const kans = [basis].concat(in24.map((r) => new Date(r.tijd).getTime() + 24 * H).filter((c) => c > basis)).sort((x, y) => x - y);
+  let vanaf = null;
+  for (const c of kans) {
+    const som = in24.filter((r) => new Date(r.tijd).getTime() > c - 24 * H).reduce((s2, r) => s2 + (+r.mg || 0), 0);
+    if (som + min <= m.dag) { vanaf = c; break; }
+  }
+  return {dag, keerStart, keerMg, laatst, vanaf};
+};
+/* Waarschuwingen voor een nieuwe gift; leeg = binnen de bijsluiter */
+BU.medOver = function (middel, mg, t) {
+  const m = MED[middel]; const st = BU.medStand(middel, t); const msgs = [];
+  const zelfdeKeer = st.laatst != null && t - st.laatst <= MED_SAMEN;
+  if (zelfdeKeer && st.keerMg + mg > m.keer) msgs.push('meer dan ' + m.keer + ' mg per keer (wordt ' + (st.keerMg + mg) + ' mg)');
+  else if (!zelfdeKeer && mg > m.keer) msgs.push('meer dan ' + m.keer + ' mg per keer');
+  if (!zelfdeKeer && st.keerStart != null && t - st.keerStart < m.tussen) msgs.push('minder dan ' + (m.tussen / H) + ' uur na de vorige keer (' + hm(new Date(st.keerStart)) + ')');
+  if (st.dag + mg > m.dag) msgs.push('meer dan ' + m.dag + ' mg per 24 uur (wordt ' + (st.dag + mg) + ' mg)');
+  return msgs;
+};
+/* Plas de laatste gelogde ronde donker of niet geplast: ibuprofen extra af te raden */
+function medPlasZorg() {
+  const l = BU.logRows().filter((r) => telt(r, BU.sim)).slice(-1)[0];
+  if (!l) return '';
+  if (l.plasKleur === 'donkergeel' || l.plasKleur === 'oranje/bruin') return 'Ronde ' + l.ronde + ': plas ' + l.plasKleur + '.';
+  if (String(l.plas) === '0') return 'Ronde ' + l.ronde + ': niet geplast.';
+  return '';
+}
+const IBU_WAARSCHUWING = 'Ibuprofen tijdens een ultra vergroot de kans op nierschade en op een te laag natrium. Liever paracetamol. Nooit bij weinig of donkere plas.';
+dash.draw('med', (el) => {
+  const g = dash.data('medicijn');
+  if (g.status === 'error') { el.textContent = 'Pijnstillers konden niet laden.'; return; }
+  if (g.status !== 'ok') { el.textContent = '—'; return; }
+  const t = BU.now(); const box = mk('div');
+  for (const middel of Object.keys(MED)) {
+    const m = MED[middel]; const st = BU.medStand(middel, t);
+    const regel = mk('p', 'bu-cafregel');
+    regel.append(mk('b', null, m.naam + ' '), mk('b', st.dag >= m.dag ? 'bu-ba' : (st.dag > 0 ? 'bu-wa' : ''), st.dag + ' / ' + m.dag + ' mg'), tn(' laatste 24 uur'));
+    box.append(regel);
+    if (st.dag > 0) {
+      const bar = mk('div', 'bu-bar'); const i = mk('i'); i.style.width = Math.min(100, st.dag / m.dag * 100) + '%';
+      i.style.background = st.dag >= m.dag ? 'var(--bad)' : 'var(--warn)'; bar.append(i); box.append(bar);
+      const vorige = 'Laatst ' + hm(new Date(st.keerStart)) + ' (' + st.keerMg + ' mg)';
+      if (st.vanaf == null || st.vanaf > t) box.append(mk('p', 'bu-wa', vorige + (st.vanaf == null ? '' : ' · weer mag vanaf ' + hm(new Date(st.vanaf)))));
+      else box.append(mk('p', 'bu-muted', vorige + ' · mag weer'));
+    }
+  }
+  const zorg = medPlasZorg();
+  if (zorg && BU.medRows('ibuprofen').some((r) => new Date(r.tijd).getTime() > t - 24 * H)) box.append(mk('p', 'bu-ba', zorg + ' Geen ibuprofen meer geven; overleg met de EHBO.'));
+  if (!BU.medRows().some((r) => new Date(r.tijd).getTime() > t - 24 * H)) box.append(mk('p', 'bu-muted', 'Laatste 24 uur niets gegeven.'));
+  el.replaceChildren(box);
+});
+
 /* ---------- Log: tabel en grafieken ---------- */
 /* Stip per ronde: rood of oranje als er in die ronde zelf iets mis was */
 function rondeStip(r) {
@@ -1902,7 +1982,7 @@ on('#bu-hervat', 'click', async () => { await BU.hervat(); dash.draw('einde-st')
    fles/greep, cafeïne, einde) en zet een nieuwe starttijd. Producten, voorraad, barcodes, locatie en
    alarminstellingen blijven. Niet in de testmodus (dan zou ook echte data weg gaan).
    BU.nieuwSnap: alles wat gewist is, 60 s lang terug te zetten met BU.nieuwUndo(). */
-const PER_WEDSTRIJD = [['log', 'data/crew/log'], ['protocol', 'data/crew/protocol'], ['keuzes', 'data/crew/keuze'], ['cafeine', 'data/crew/cafeine'], ['slaap', 'data/crew/slaap']];
+const PER_WEDSTRIJD = [['log', 'data/crew/log'], ['protocol', 'data/crew/protocol'], ['keuzes', 'data/crew/keuze'], ['cafeine', 'data/crew/cafeine'], ['slaap', 'data/crew/slaap'], ['medicijn', 'data/crew/medicijn']];
 const NIEUW_UNDO = 60000;
 BU.nieuwSnap = null;
 /* Alles in één keer omzetten (geen klaarzet-pop-up of alarm door een tussenstand) */
@@ -2448,7 +2528,7 @@ on('#sim-stop', 'click', async () => {
   BU.ovStack.slice().forEach((id) => BU.closeOv(id));
   /* De simulatie eerst in het archief */
   await BU.archiveer(); BU.simArchId = null;
-  for (const [id, path] of [['log', 'data/crew/log'], ['protocol', 'data/crew/protocol'], ['cafeine', 'data/crew/cafeine'], ['keuzes', 'data/crew/keuze'], ['slaap', 'data/crew/slaap']]) {
+  for (const [id, path] of [['log', 'data/crew/log'], ['protocol', 'data/crew/protocol'], ['cafeine', 'data/crew/cafeine'], ['keuzes', 'data/crew/keuze'], ['slaap', 'data/crew/slaap'], ['medicijn', 'data/crew/medicijn']]) {
     const d = dash.data(id); if (d.status !== 'ok') continue;
     for (const r of d.data) if (r.test) await BU.del(path + '/' + r.id);
   }
@@ -2516,6 +2596,32 @@ on('#bu-caf-undo', 'click', async () => {
   const e = BU.etmaal(Math.max(BU.cur(), 1));
   const rows = g.data.filter((r) => BU.etmaal(+r.ronde || 0) === e).sort((a, b) => String(a.tijd).localeCompare(String(b.tijd)));
   const last = rows[rows.length - 1]; if (last) await BU.del('data/crew/cafeine/' + last.id);
+});
+
+/* Pijnstiller geven: eerst de waarschuwingen tonen, dan bevestigen (8 s), net als cafeïne */
+BU.medKeuze = null;
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest && ev.target.closest('[data-med]'); if (!b) return;
+  if (BU.cur() < 1) return;
+  const middel = b.dataset.med, mg = +b.dataset.mg; if (!MED[middel] || !mg) return;
+  BU.medKeuze = {middel, mg};
+  const msgs = BU.medOver(middel, mg, BU.now());
+  const delen = [];
+  if (msgs.length) delen.push('Let op: dit is ' + msgs.join(', en ') + '.');
+  if (middel === 'ibuprofen') { delen.push(IBU_WAARSCHUWING); const z = medPlasZorg(); if (z) delen.push(z + ' Dan geen ibuprofen.'); }
+  delen.push('Alleen na overleg met de crewbaas.');
+  $('#bu-med-warn').forEach((p) => { p.textContent = delen.join(' '); p.hidden = false; });
+  $('#bu-med-ok').forEach((x) => { x.textContent = 'Overleg gedaan: bevestig ' + mg + ' mg ' + middel; x.hidden = false; });
+  clearTimeout(BU.medT); BU.medT = setTimeout(() => { BU.medKeuze = null; $('#bu-med-ok, #bu-med-warn').forEach((x) => { x.hidden = true; }); }, 8000);
+});
+on('#bu-med-ok', 'click', async () => {
+  const k = BU.medKeuze; BU.medKeuze = null; clearTimeout(BU.medT);
+  $('#bu-med-ok, #bu-med-warn').forEach((x) => { x.hidden = true; });
+  const n = BU.cur(); if (!k || n < 1) return;
+  await BU.add('data/crew/medicijn', {ronde: n, middel: k.middel, mg: k.mg, tijd: new Date(BU.now()).toISOString()});
+});
+on('#bu-med-undo', 'click', async () => {
+  const last = BU.medRows().slice(-1)[0]; if (last) await BU.del('data/crew/medicijn/' + last.id);
 });
 
 /* ---------- Logformulier (paneel #bu-logsheet) ----------

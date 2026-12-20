@@ -39,7 +39,9 @@
     /* Archief: afgelopen wedstrijden en simulaties (zie app.js, Archief) */
     archief: 'data/crew/archief',
     /* Powernaps per ronde (zie app.js, Powernap) */
-    slaap: 'data/crew/slaap'
+    slaap: 'data/crew/slaap',
+    /* Pijnstillers (paracetamol, ibuprofen) met tijd en mg (zie app.js, Pijnstillers) */
+    medicijn: 'data/crew/medicijn'
   };
   /* Startmoment zoals in de dashboardversie opgeslagen (LEESMIJ.md). */
   var DEFAULT_STORE = {'data/crew/instellingen': {start: {start: '2027-03-12T20:00'}}};

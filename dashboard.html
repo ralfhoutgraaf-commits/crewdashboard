@@ -116,7 +116,7 @@ details.bu-more[open]>summary::after,details.bu-bin[open]>summary::after,.bu-sig
 /* Pauze: Geef nu toont alle vier lijstjes van de volgende ronde.
    Laatste minuten: alleen wat nodig is om hem weg te sturen (loggen kan daarna via "Vorige ronde aanvullen"). */
 .bu[data-nufase="laatste"] #geven [data-draw="klaar"]{display:none}
-.bu[data-nufase="laatste"] #bu-snel,.bu[data-nufase="laatste"] #bu-bijst,.bu[data-nufase="laatste"] #cafeine,.bu[data-nufase="laatste"] #bu-nap{display:none!important}
+.bu[data-nufase="laatste"] #bu-snel,.bu[data-nufase="laatste"] #bu-bijst,.bu[data-nufase="laatste"] #cafeine,.bu[data-nufase="laatste"] #pijnstillers,.bu[data-nufase="laatste"] #bu-nap{display:none!important}
 .bu[data-nufase="laatste"] #bu-pauze .bu-tick:has(input:checked){display:none}
 
 /* ---------- Nu: grote statuskaart ---------- */
@@ -803,6 +803,23 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <button type="button" class="bu-btn warn" id="bu-cola-add">+50 mg cola <small style="color:#fed7aa">500 ml</small></button>
 <button type="button" class="bu-btn danger" id="bu-cola-ok" hidden>Overleg gedaan: bevestig +50 mg cola</button>
 <button type="button" class="bu-btn" id="bu-caf-undo">Laatste ongedaan</button>
+</div>
+</details>
+</div>
+
+<div class="bu-card bu-when-race" id="pijnstillers">
+<div class="bu-card-h"><h2>Pijnstillers</h2></div>
+<div data-draw="med" data-source="medicijn log">—</div>
+<details class="bu-more" id="bu-med-extra"><summary>Pijnstiller geven</summary>
+<p class="bu-muted">Paracetamol: 500 of 1000 mg per keer, minstens 4 uur ertussen, hooguit 3000 mg per 24 uur. Ibuprofen: hooguit 400 mg per keer, minstens 6 uur ertussen, hooguit 1200 mg per 24 uur, en liever helemaal niet tijdens de wedstrijd. Alleen na overleg met de crewbaas. Zo staat het in de bijsluiter; heeft de loper met een arts iets anders afgesproken, dan geldt dat.</p>
+<p class="bu-msg bu-cafwarn" id="bu-med-warn" hidden></p>
+<div class="bu-cafbtns">
+<button type="button" class="bu-btn warn" data-med="paracetamol" data-mg="500">+500 mg paracetamol <small style="color:#fed7aa">1 tablet</small></button>
+<button type="button" class="bu-btn warn" data-med="paracetamol" data-mg="1000">+1000 mg paracetamol <small style="color:#fed7aa">2 tabletten</small></button>
+<button type="button" class="bu-btn warn" data-med="ibuprofen" data-mg="200">+200 mg ibuprofen <small style="color:#fed7aa">1 tablet</small></button>
+<button type="button" class="bu-btn warn" data-med="ibuprofen" data-mg="400">+400 mg ibuprofen <small style="color:#fed7aa">1 tablet</small></button>
+<button type="button" class="bu-btn danger" id="bu-med-ok" hidden>Overleg gedaan: bevestig</button>
+<button type="button" class="bu-btn" id="bu-med-undo">Laatste ongedaan</button>
 </div>
 </details>
 </div>
