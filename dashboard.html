@@ -54,6 +54,10 @@ min-height:100vh;min-height:100dvh;padding-bottom:calc(var(--nav-h) + var(--act)
 .bu-aftel{flex:1 1 auto;min-width:0}
 .bu-aftel-t{display:block;font-size:28px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .3s}
 .bu-aftel[data-lang="1"] .bu-aftel-t{font-size:22px;line-height:1.25}
+/* Smalle telefoons: de tijd in de kop mag niet worden afgekapt */
+@media (max-width:380px){.bu-hrow{gap:8px}.bu-aftel[data-lang="1"] .bu-aftel-t{font-size:19px}}
+.bu-aftel[data-lang="2"] .bu-aftel-t{font-size:17px;line-height:1.1;white-space:normal;overflow:visible}
+@media (max-width:340px){.bu-top{padding-left:8px;padding-right:8px}.bu-hrow{gap:6px}.bu-aftel[data-lang="1"] .bu-aftel-t{font-size:16px}.bu-klok{font-size:13px}}
 .bu-aftel[data-fase="5"] .bu-aftel-t{color:var(--warn)}
 .bu-aftel[data-fase="3"] .bu-aftel-t{color:var(--bad)}
 .bu-klok{flex:none;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted)}
@@ -279,8 +283,8 @@ details.bu-more[open]>summary::after,details.bu-bin[open]>summary::after,.bu-sig
 .bu-stepb{min-width:44px;min-height:44px;padding:0;font-size:22px;font-weight:800}
 .bu-step-n{min-width:22px;text-align:center;font-size:18px}
 .bu-plk{display:grid;gap:6px;margin-bottom:10px}
-.bu-plk-l{display:grid;gap:4px;max-height:50vh;overflow:auto}
-.bu-plk-b{display:flex;align-items:center;gap:8px;min-height:48px;width:100%;text-align:left;border-radius:12px;background:var(--surface2);border:1px solid var(--line);color:var(--fg);padding:6px 10px;cursor:pointer}
+.bu-plk-l{display:grid;grid-auto-rows:max-content;gap:4px;max-height:50vh;overflow:auto}
+.bu-plk-b{display:flex;align-items:center;gap:8px;min-height:48px;width:100%;text-align:left;border-radius:12px;background:var(--surface2);border:1px solid var(--line);color:var(--fg);padding:6px 10px;line-height:1.25;cursor:pointer}
 .bu-plk-t{display:grid;flex:1 1 auto;min-width:0}
 .bu-plk-t small{font-size:13px}
 .bu-plk-plus{flex:none;font-size:22px;font-weight:800;color:var(--acc-fg)}
@@ -794,7 +798,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-card-h"><h2>Cafeïne</h2></div>
 <div data-draw="caf" data-source="caf_etmaal cafeine">—</div>
 <details class="bu-more" id="bu-caf-extra"><summary>Extra cafeïne geven, buiten het plan</summary>
-<p class="bu-muted">Max 100 mg per 3 uur en 498 mg per etmaal (vanaf 20:00; 6 mg/kg bij 83 kg). Alleen na overleg met de crewbaas. Cafeïne die in het plan staat telt vanzelf mee bij Eten en drinken gegeven.</p>
+<p class="bu-muted">Max 100&nbsp;mg per 3&nbsp;uur en 498&nbsp;mg per etmaal (vanaf 20:00; 6&nbsp;mg/kg bij 83 kg). Alleen na overleg met de crewbaas. Cafeïne die in het plan staat telt vanzelf mee bij Eten en drinken gegeven.</p>
 <p class="bu-msg bu-wa" id="bu-caf-plan" hidden></p>
 <p class="bu-msg bu-cafwarn" id="bu-caf-vroeg" hidden>Let op: dit gaat over de afgesproken hoeveelheid cafeïne (100 mg per 3 uur of 498 mg per etmaal). Je kunt het toch geven en bevestigen, alleen na overleg met de crewbaas.</p>
 <div class="bu-cafbtns">
@@ -811,7 +815,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <div class="bu-card-h"><h2>Pijnstillers</h2></div>
 <div data-draw="med" data-source="medicijn log">—</div>
 <details class="bu-more" id="bu-med-extra"><summary>Pijnstiller geven</summary>
-<p class="bu-muted">Paracetamol: 500 of 1000 mg per keer, minstens 4 uur ertussen, hooguit 3000 mg per 24 uur. Ibuprofen: hooguit 400 mg per keer, minstens 6 uur ertussen, hooguit 1200 mg per 24 uur, en liever helemaal niet tijdens de wedstrijd. Alleen na overleg met de crewbaas. Zo staat het in de bijsluiter; heeft de loper met een arts iets anders afgesproken, dan geldt dat.</p>
+<p class="bu-muted">Paracetamol: 500 of 1000&nbsp;mg per keer, minstens 4&nbsp;uur ertussen, hooguit 3000&nbsp;mg per 24&nbsp;uur. Ibuprofen: hooguit 400&nbsp;mg per keer, minstens 6&nbsp;uur ertussen, hooguit 1200&nbsp;mg per 24&nbsp;uur, en liever helemaal niet tijdens de wedstrijd. Alleen na overleg met de crewbaas. Zo staat het in de bijsluiter; heeft de loper met een arts iets anders afgesproken, dan geldt dat.</p>
 <p class="bu-msg bu-cafwarn" id="bu-med-warn" hidden></p>
 <div class="bu-cafbtns">
 <button type="button" class="bu-btn warn" data-med="paracetamol" data-mg="500">+500 mg paracetamol <small style="color:#fed7aa">1 tablet</small></button>
@@ -1122,7 +1126,7 @@ details.bu-bin[open] .bu-bin-s small{white-space:normal}
 <button type="button" class="bu-btn" id="sim-6">Speel 6 rondes na</button>
 <button type="button" class="bu-btn warn bu-sim-wide" id="sim-stop">Stop test, wis testdata</button>
 </div>
-<p class="bu-muted">"Loper komt nu binnen" zet de klok op 50 minuten in de testronde en drukt op Loper is binnen. Met "Naar 5 min voor de start" hoor je het alarm op 5, 3, 2 en 1 minuut. "Speel 6 rondes na" vult 6 rondes met wisselende waarden in, zodat je Bijsturen, Rondes en het archief kunt bekijken.</p>
+<p class="bu-muted">"Loper komt nu binnen" zet de klok op 50 minuten in de testronde en drukt op Loper is binnen. Met "Naar 5&nbsp;min voor de start" hoor je het alarm op 5, 3, 2 en 1 minuut. "Speel 6 rondes na" vult 6 rondes met wisselende waarden in, zodat je Bijsturen, Rondes en het archief kunt bekijken.</p>
 </section>
 
 <h2 class="bu-meer-kop"><button type="button" class="bu-klap" data-klap="gegevens" aria-expanded="true">Gegevens</button></h2>

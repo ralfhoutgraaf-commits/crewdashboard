@@ -172,11 +172,14 @@ const VOLUIT = [
 ];
 function leesbaar(t) { t = String(t); for (const [re, v] of VOLUIT) t = t.replace(re, v); return t; }
 BU.leesbaar = leesbaar;
-const tn = (t) => document.createTextNode(leesbaar(t));
+/* Getal en eenheid blijven op één regel (500 ml, 30 g, 40 min), zodat er nooit "100" op de ene en "mg" op de andere regel staat. Alleen voor wat op het scherm staat. */
+const EENHEID = /(\d) (?=(?:g|mg|ml|kcal|km|uur|min|s|dagen|dag|porties|portie|stuks)(?![\p{L}\d]))/gu;
+function samenTekst(t) { return leesbaar(t).replace(EENHEID, '$1\u00a0'); }
+const tn = (t) => document.createTextNode(samenTekst(t));
 function mk(tag, cls, text, attrs) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text != null) e.textContent = leesbaar(text);
+  if (text != null) e.textContent = samenTekst(text);
   if (attrs) for (const k in attrs) e.setAttribute(k, k === 'aria-label' || k === 'title' ? leesbaar(attrs[k]) : attrs[k]);
   return e;
 }
@@ -338,7 +341,7 @@ dash.draw('nu-aftel', {
       const t = e || geen ? '–' : ms >= 86400000 ? BU.aftelTekst(ms).replace(/ \d+ uur$/, '') : BU.aftelTekst(ms);
       const l = e || geen ? 'geen start' : 'start ' + hm(nextD);
       if (tv.textContent !== t) tv.textContent = t;
-      const lang = t.length > 5 ? '1' : '';
+      const lang = t.length > 9 ? '2' : t.length > 5 ? '1' : '';
       if ((el.dataset.lang || '') !== lang) el.dataset.lang = lang;
       if (lv.textContent !== l) lv.textContent = l;
       const fase = e ? '' : ms <= 3 * 60000 ? '3' : ms <= 5 * 60000 ? '5' : '';
@@ -971,7 +974,7 @@ BU.nuFase = function (now) {
   return BU.isBinnen(n) ? 'binnen' : 'onderweg';
 };
 function zetData(el, k, v) { if ((el.dataset[k] || '') !== v) el.dataset[k] = v; }
-function zetTekst(el, t) { t = leesbaar(t); if (el && el.textContent !== t) el.textContent = t; }
+function zetTekst(el, t) { t = samenTekst(t); if (el && el.textContent !== t) el.textContent = t; }
 /* Grote knop onderin: "Loper is binnen", daarna de status. Nog eens tikken = tijd aanpassen (nooit stil overschrijven). */
 function binnenKnop(n) {
   const bin = n >= 1 ? BU.binnenOm(n) : null;
@@ -2576,7 +2579,7 @@ on('#bu-caf-add', 'click', () => {
 on('#bu-caf-ok', 'click', async () => {
   $('#bu-caf-ok').forEach((b) => { b.hidden = true; });
   const n = BU.cur(); if (n < 1) return;
-  await BU.add('data/crew/cafeine', {ronde: n, mg: 100, wat: 'gel', tijd: new Date().toISOString()});
+  await BU.add('data/crew/cafeine', {ronde: n, mg: 100, wat: 'gel', tijd: new Date(BU.now()).toISOString()});
 });
 on('#bu-cola-add', 'click', () => {
   if (BU.cur() < 1) return;
@@ -2589,7 +2592,7 @@ on('#bu-cola-add', 'click', () => {
 on('#bu-cola-ok', 'click', async () => {
   $('#bu-cola-ok').forEach((b) => { b.hidden = true; });
   const n = BU.cur(); if (n < 1) return;
-  await BU.add('data/crew/cafeine', {ronde: n, mg: 50, wat: 'cola', tijd: new Date().toISOString()});
+  await BU.add('data/crew/cafeine', {ronde: n, mg: 50, wat: 'cola', tijd: new Date(BU.now()).toISOString()});
 });
 on('#bu-caf-undo', 'click', async () => {
   const g = dash.data('cafeine'); if (g.status !== 'ok') return;
@@ -3211,23 +3214,44 @@ function portiesVraag(p, bak, code, open) {
   const per = BU.portiesPer(code); const g = portieGram(p);
   const bc = rijen('barcodes').find((r) => r.id === code || r.code === code) || {};
   if (!open) {
-    w.append(knop(per > 1 ? 'Eén ' + (bc.verpakking || 'verpakking') + ' = ' + per + ' porties · aanpassen' : 'Zit er meer in (zak, doos, pot)?', 'ghost', () => w.replaceWith(portiesVraag(p, bak, code, true))));
+    w.append(knop(per > 1 ? 'Eén ' + (bc.verpakking || 'verpakking') + ' = ' + per + ' porties · aantal of gewicht aanpassen' : 'Aantal of gewicht aanpassen (zak, doos, pot)', 'ghost', () => w.replaceWith(portiesVraag(p, bak, code, true))));
     return w;
   }
   let vp = bc.verpakking || (per > 1 ? 'verpakking' : 'zak');
-  w.append(mk('p', null, 'Wat heb je gescand, en hoeveel ' + (g ? 'gram' : 'porties') + ' zit erin? Eén portie is ' + (p.portie || '1 stuk') + '.'));
+  w.append(mk('p', null, g ? 'Wat heb je gescand, en wat zit erin? Eén portie is ' + (p.portie || '1 stuk') + '. Kies stuks of gram.' : 'Wat heb je gescand, en hoeveel porties zit erin? Eén portie is ' + (p.portie || '1 stuk') + '.'));
   const pills = mk('div', 'bu-pills', null, {role: 'group', 'aria-label': 'Soort verpakking'});
   const tekenPills = () => pills.replaceChildren(...BU.VERPAKKINGEN.map((x) => { const b = mk('button', 'bu-pill-b', x, {type: 'button', 'aria-pressed': String(x === vp)}); b.addEventListener('click', () => { vp = x; tekenPills(); }); return b; }));
   tekenPills();
+  /* Bij een portie in gram: stuks of gram. Los beleg (pot jam) staat standaard op gram, de rest op stuks. */
+  let eenheid = g && p.soort === 'beleg' ? 'gram' : 'stuks';
+  const eenh = mk('div', 'bu-pills', null, {role: 'group', 'aria-label': 'Stuks of gram'});
   const rij = mk('div', 'bu-row');
-  const inp = mk('input', 'bu-in', null, {type: 'number', min: '1', step: '1', inputmode: 'numeric', 'aria-label': g ? 'Gram per verpakking' : 'Porties per verpakking', style: 'flex:1 1 120px;width:auto'});
-  inp.value = String(g ? Math.round(per * g) : per);
-  rij.append(inp, mk('span', 'bu-muted', g ? 'gram' : 'porties'));
+  const inp = mk('input', 'bu-in', null, {type: 'number', min: '1', step: '1', inputmode: 'numeric', 'aria-label': 'Hoeveel in de verpakking', style: 'flex:1 1 120px;width:auto'});
+  const eenhaam = mk('span', 'bu-muted', g ? '' : 'porties');
+  inp.value = String(g && eenheid === 'gram' ? Math.round(per * g) : per);
+  rij.append(inp, eenhaam);
   const uitleg = mk('p', 'bu-muted');
-  const reken = () => { const v = +inp.value || 0; return g ? Math.max(1, Math.round(v / g)) : Math.max(1, Math.round(v)); };
-  const toon = () => zetTekst(uitleg, g ? '= ' + reken() + (reken() === 1 ? ' portie' : ' porties') + ' van ' + getal(g) + ' g' : '');
-  inp.addEventListener('input', toon); toon();
-  w.append(pills, rij, uitleg, knop('Opslaan', 'pri', async () => {
+  const waarsch = mk('p', 'bu-msg bu-wa'); waarsch.hidden = true;
+  const waarschKnop = knop('', 'ghost', () => { eenheid = 'stuks'; tekenEenh(); toon(); });
+  waarschKnop.hidden = true;
+  const v0 = () => +inp.value || 0;
+  const reken = () => { const v = v0(); return g && eenheid === 'gram' ? Math.max(1, Math.round(v / g)) : Math.max(1, Math.round(v)); };
+  const opslaan = knop('Opslaan', 'pri', null);
+  const toon = () => {
+    const v = v0(); let w1 = '', k1 = '';
+    if (!(v > 0)) w1 = 'Vul een getal groter dan 0 in.';
+    else if (g && eenheid === 'gram' && v < g) { w1 = v + ' g is minder dan 1 portie van ' + getal(g) + ' g. Bedoel je ' + v + ' stuks?'; k1 = 'Ja, ' + v + ' stuks (' + getal(v * g) + ' g)'; }
+    zetTekst(waarsch, w1); waarsch.hidden = !w1; zetTekst(waarschKnop, k1); waarschKnop.hidden = !k1; opslaan.disabled = !(v > 0);
+    zetTekst(inp.nextElementSibling, g ? (eenheid === 'gram' ? 'gram' : 'stuks') : 'porties');
+    zetTekst(uitleg, g ? (v > 0 ? '= ' + reken() + (reken() === 1 ? ' portie' : ' porties') + ' van ' + getal(g) + ' g (' + getal(reken() * g) + ' g samen)' : '') : '');
+  };
+  const tekenEenh = () => {
+    if (!g) return;
+    eenh.replaceChildren(...[['stuks', 'Stuks'], ['gram', 'Gram']].map(([k, t]) => { const b = mk('button', 'bu-pill-b', t, {type: 'button', 'aria-pressed': String(k === eenheid)}); b.addEventListener('click', () => { if (k === eenheid) return; const v = v0(); if (v > 0) inp.value = String(k === 'gram' ? Math.round(v * g) : Math.max(1, Math.round(v / g))); eenheid = k; tekenEenh(); toon(); }); return b; }));
+    toon();
+  };
+  inp.addEventListener('input', toon); tekenEenh(); toon();
+  const doeOpslaan = async () => {
     const nieuw = reken(); const oud = per;
     const row = Object.assign(schoon(bc.id ? bc : null) || {}, {code, product: p.product, porties: nieuw, verpakking: vp});
     const ok = await BU.restore('data/crew/barcode/' + code, row);
@@ -3235,7 +3259,9 @@ function portiesVraag(p, bak, code, open) {
     /* De scan van net telde met de oude waarde: verschil erbij */
     if (SC.mode === 'in' && nieuw !== oud) { const st = await BU.muteer(bak, p.product, nieuw - oud, 'in'); if (st) SC.stappen = (SC.stappen || []).concat([st]); }
     scBakUi(); toonIn(p, bak, BU.prodRegel(p));
-  }));
+  };
+  opslaan.addEventListener('click', doeOpslaan);
+  w.append(pills, eenh, rij, uitleg, waarsch, waarschKnop, opslaan);
   return w;
 }
 /* Barcode aan een product koppelen; wat er al bij de code stond (porties, verpakking, bak) blijft als het hetzelfde product is */
@@ -3956,7 +3982,7 @@ async function geefEnAfboeken(n) {
   for (const it of items) {
     const i = BU.itemInfo(it); if (!(i.caf > 0)) continue;
     const path = 'data/crew/cafeine/p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    if (await BU.save(path, {ronde: Math.max(BU.cur(), 1), mg: i.caf, wat: it.p, tijd: new Date().toISOString()})) { res.stappen.push({path, voor: null}); caf += i.caf; }
+    if (await BU.save(path, {ronde: Math.max(BU.cur(), 1), mg: i.caf, wat: it.p, tijd: new Date(BU.now()).toISOString()})) { res.stappen.push({path, voor: null}); caf += i.caf; }
   }
   BU.afboek = {n, stappen: res.stappen, mis: res.mis, caf};
   dash.draw('klaar');
